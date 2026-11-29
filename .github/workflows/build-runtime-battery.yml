@@ -1,0 +1,64 @@
+name: Build S25 family battery runtime
+on:
+  push:
+    paths:
+      - .github/workflows/build-runtime-battery.yml
+      - patches/s25-family-battery-0.1.55.patch
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  runtime:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      VERSION: 0.1.55-s25family-battery
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check out OneiOS source
+        run: |
+          git clone https://github.com/akshaynexus/OneiOS.git source
+          git -C source checkout 7b81012615f2278460ffa3996aa56d6889277095
+          git -C source apply ../patches/s25-plus-runtime.patch
+          git -C source apply ../patches/s25-family-battery-0.1.55.patch
+      - name: Set up Android and Rust build tools
+        working-directory: source
+        run: .github/scripts/setup-build.sh
+      - name: Fetch drm2kgsl source
+        working-directory: source
+        run: |
+          scripts/setup/get-references.sh virglrenderer
+          test -f external/virglrenderer/src/drm/drm2kgsl/drm2kgsl_renderer.c
+      - name: Fetch pinned XNU kernel
+        working-directory: source
+        run: |
+          if [ -s kernel/release-kernel.txt ]; then
+            read -r tag sha < kernel/release-kernel.txt
+            mkdir -p out/kernel/current out/kernel/dl
+            gh release download "$tag" --repo akshaynexus/OneiOS --pattern 'xnu-*.tar.zst' --dir out/kernel/dl
+            echo "$sha  $(ls out/kernel/dl/xnu-*.tar.zst)" | sha256sum -c -
+            zstd -dc out/kernel/dl/xnu-*.tar.zst | tar -x -C out/kernel/current
+          fi
+      - name: Build runtime
+        working-directory: source
+        run: runtime/package.sh "$VERSION"
+      - name: Verify GPU and package
+        working-directory: source
+        run: |
+          d=$(mktemp -d)
+          zstd -dc out/release/oneios-runtime-$VERSION-arm64.tar.zst | tar -x -C "$d"
+          strings "$d/bin/xnuhost" | grep -q 'drm2kgsl on'
+          strings "$d/bin/xnuhost" | grep -q 'speaker closes after 8 s of silence'
+          sha256sum -c out/release/oneios-runtime-$VERSION-arm64.tar.zst.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: oneios-runtime-0.1.55-s25family-battery
+          path: |
+            source/out/release/oneios-runtime-0.1.55-s25family-battery-arm64.tar.zst
+            source/out/release/oneios-runtime-0.1.55-s25family-battery-arm64.tar.zst.sha256
+            source/out/release/oneios-runtime-0.1.55-s25family-battery.runtime.json
+          if-no-files-found: error
+          retention-days: 14
