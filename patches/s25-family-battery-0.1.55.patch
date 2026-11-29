@@ -1,0 +1,244 @@
+warning: in the working copy of 'runtime/xnuhost/src/config.c', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'runtime/xnuhost/src/main.c', LF will be replaced by CRLF the next time Git touches it
+diff --git a/runtime/xnuhost/src/config.c b/runtime/xnuhost/src/config.c
+index 8bfdb93..e12d88e 100644
+--- a/runtime/xnuhost/src/config.c
++++ b/runtime/xnuhost/src/config.c
+@@ -8,6 +8,24 @@
+ #include <string.h>
+ #include <sys/stat.h>
+ #include <unistd.h>
++#ifdef __ANDROID__
++#include <sys/system_properties.h>
++
++static bool has_switch(const char *args, const char *name);
++
++// Replace a one-digit boot-argument value without changing the command line's size. The display driver reads the
++// last image's boot arguments, so this also upgrades images that were made while the S25 profile forced 120 Hz.
++static bool replace_switch_digit(char *args, const char *name, char from, char to)
++{
++  size_t n = strlen(name);
++  for (char *p = args; (p = strstr(p, name)); p += n) {
++    if ((p != args && p[-1] != ' ') || p[n] != '=' || p[n + 1] != from || (p[n + 2] && p[n + 2] != ' ')) continue;
++    p[n + 1] = to;
++    return true;
++  }
++  return false;
++}
++#endif
+ 
+ void xh_config_defaults(xh_config *c)
+ {
+@@ -291,7 +309,7 @@ int xh_config_finish(xh_config *c)
+   if (c->setway_skip < 0) c->setway_skip = from_image.setway_skip < 0 ? 1 : from_image.setway_skip;
+   if (c->perf_log < 0) c->perf_log = from_image.perf_log;
+   if (c->spin_host < 0) c->spin_host = from_image.spin_host;
+-  if (!*c->gpu_level) strcpy(c->gpu_level, *from_image.gpu_level ? from_image.gpu_level : "deadline");
++  if (!*c->gpu_level) strcpy(c->gpu_level, from_image.gpu_level);
+   if (c->gpu_priority < 0) c->gpu_priority = from_image.gpu_priority < 0 ? 1 : from_image.gpu_priority;
+   if (c->spin_task < 0) c->spin_task = from_image.spin_task;
+   if (c->map_defer < 0) c->map_defer = from_image.map_defer;
+@@ -315,6 +333,48 @@ int xh_config_finish(xh_config *c)
+     strcpy(c->boot_args, "debug=0x14e serial=3 -v kt_fixed_zones=120 -no_slto_panic ml-timeout-lock-panic-scale=40 tlto_us=0 "
+            "sheng-smp=1 armcpu-self-ipi=1 armcpu-spi-ipi=1 use_contiguous_hint=0 interrupt-masked-debug-mode=0 "
+            "sched_preemption_disable_debug_mode=0 wdt=-1 native-source-storage=1 vgpu-3d=1 droidvm-gpu-metal=1");
++#ifdef __ANDROID__
++  char device[PROP_VALUE_MAX], model[PROP_VALUE_MAX];
++  static const char buttons[] = " oneios-hid-buttons-builtin=1";
++  static const char compressor[] = " vm_compressor=4";
++  if (!strcmp(c->mode, "takeover") && __system_property_get("ro.product.device", device) > 0 &&
++      __system_property_get("ro.product.model", model) > 0) {
++    bool plus = !strcmp(device, "pa2q") && !strncmp(model, "SM-S936", 7);
++    bool s25 = plus || (!strcmp(device, "pa1q") && !strncmp(model, "SM-S931", 7)) ||
++                       (!strcmp(device, "pa3q") && !strncmp(model, "SM-S938", 7));
++    size_t used = strlen(c->boot_args);
++    if (s25 && !has_switch(c->boot_args, "oneios-hid-buttons-builtin") && sizeof buttons <= sizeof c->boot_args - used) {
++      memcpy(c->boot_args + used, buttons, sizeof buttons);
++      fprintf(stderr, "xnuhost: Galaxy S25 built-in HID button routing enabled (%s)\n", model);
++    }
++    // Keep 120 Hz for motion, but report the iPhone's 24..120 ProMotion range rather than a fixed 120 Hz panel.
++    // This lets SpringBoard stop scheduling 120 compositions a second when its scene is unchanged.
++    if (s25 && replace_switch_digit(c->boot_args, "sheng-vsync-fixed", '1', '0'))
++      fprintf(stderr, "xnuhost: Galaxy S25 adaptive 24..120 Hz display reporting enabled (%s)\n", model);
++    // The latency probe opens Android's low-latency output before iOS boots. Keeping that stream alive for the
++    // generic 60-second linger makes AudioFlinger and the DSP pull silence throughout most of a boot, and again
++    // after every short sound. Eight seconds still joins UI sounds that occur close together without holding the
++    // audio hardware awake for a minute. An explicit environment setting always wins.
++    if (s25 && !getenv("ONEIOS_AUDIO_LINGER_S") && !setenv("ONEIOS_AUDIO_LINGER_S", "8", 0))
++      fprintf(stderr, "xnuhost: Galaxy S25 speaker closes after 8 s of silence (%s)\n", model);
++    if (plus) {
++      // Raise the OneOS automatic S25+ cap by one 256 MiB step on a 12 GB phone.
++      // The fit and host-floor limits still apply below.
++      if (c->ram_bytes == 0 && c->ram_percent == 45)
++        c->ram_percent = 48;
++      // The S25+ exclusive stream stopped accepting frames while iOS was still producing them.
++      if (!getenv("ONEIOS_AUDIO_MMAP") && !setenv("ONEIOS_AUDIO_MMAP", "off", 0))
++        fprintf(stderr, "xnuhost: S25+ speaker uses the Android mixer by default\n");
++      // The iOS default only swaps frozen applications. Let the general compressor
++      // spill to the writable Data volume before jetsam reaches backboardd.
++      used = strlen(c->boot_args);
++      if (!has_switch(c->boot_args, "vm_compressor") && sizeof compressor <= sizeof c->boot_args - used) {
++        memcpy(c->boot_args + used, compressor, sizeof compressor);
++        fprintf(stderr, "xnuhost: S25+ general compressor swap enabled\n");
++      }
++    }
++  }
++#endif
+   if (c->ndisk == 0) { memcpy(c->disk, from_image.disk, sizeof c->disk); c->ndisk = from_image.ndisk; }
+   if (!*c->kernel && !exists(c->image, "kernel.kc", c->kernel, sizeof c->kernel) &&
+       !exists(c->image, "kernel.macho", c->kernel, sizeof c->kernel)) {
+@@ -652,3 +712,18 @@ unsigned xh_scale_fixups(const char *build, unsigned scale, char *list, unsigned
+   }
+   return length;
+ }
++
++unsigned xh_backlight_fixup(const char *build, const char *boot_args, char *list, unsigned length, unsigned size)
++{
++  // CoreBrightness -[BrightnessSystemInternal init] at 0x22aa5fe78 in 24A446:
++  // mov w8, #3 -> mov w8, #1. The virtual device selects local BLControl, as the Metal plug-in does.
++  static const char fixup[] = "dyld_shared_cache_arm64e.38,265fe78,68008052,28008052";
++  static const char disabled[] = "oneios-bl-mode=0";
++  if (!build || strcmp(build, "24A446") || length > size || sizeof fixup > size - length) return length;
++  for (const char *p = boot_args; (p = strstr(p, disabled)); p++) {
++    char end = p[sizeof disabled - 1];
++    if ((p == boot_args || p[-1] == ' ') && (!end || end == ' ')) return length;
++  }
++  memcpy(list + length, fixup, sizeof fixup);
++  return length + sizeof fixup;
++}
+diff --git a/runtime/xnuhost/src/main.c b/runtime/xnuhost/src/main.c
+index 2be908f..8f586de 100644
+--- a/runtime/xnuhost/src/main.c
++++ b/runtime/xnuhost/src/main.c
+@@ -163,6 +163,7 @@ static xl_blob sidecar(const char *suffix, size_t limit)
+ #include <sys/auxv.h>
+ #ifdef __ANDROID__
+ #include <android/api-level.h>
++#include <sys/system_properties.h>
+ void android_set_application_target_sdk_version(int target);
+ #endif
+ #include <sys/prctl.h>
+@@ -521,13 +522,62 @@ static int boot(void)
+        kernel.cpusubtype == 2 ? "arm64e" : "arm64", (unsigned long long)kernel.base, kernel.nseg, kernel.nentries);
+   if (kernel.cpusubtype == 2 && !(g_info.features & XH_FEATURE_PAC)) { LOGE("an arm64e kernel needs pointer authentication with keys shared across fork; this host has none"); return -1; }
+ 
++  // Metal eligibility needs the image manifest before the GPU pool is sized.
++  if (image_set_open()) return -1;
++
++  xl_blob trust = sidecar("trustcache", 16 << 20), addon = sidecar("gpuaddon", 64 << 20);
++  xl_blob runtime_metal = { 0 };
++  uint8_t *metal_cdhashes = NULL;
++#ifdef __ANDROID__
++  char device[PROP_VALUE_MAX], model[PROP_VALUE_MAX], path[600];
++  // The separately installed Metal runtime opts the Snapdragon S25 family into the 3D path even with an app that
++  // requests 2D. The base, Plus and Ultra use the same GPU architecture; keep the model check so another pa* device
++  // cannot accidentally receive the add-on.
++  if (!trust.data && !addon.data && have_image_set && !strcmp(image_set.build, "24A446") &&
++      !strcmp(image_set.device, "iPhone18,2") && !strcmp(config.mode, "takeover") &&
++      xh_imageset_find(&image_set, "trust/static.trustcache") &&
++      *config.runtime && __system_property_get("ro.product.device", device) > 0 &&
++      __system_property_get("ro.product.model", model) > 0 &&
++      ((!strcmp(device, "pa1q") && !strncmp(model, "SM-S931", 7)) ||
++       (!strcmp(device, "pa2q") && !strncmp(model, "SM-S936", 7)) ||
++       (!strcmp(device, "pa3q") && !strncmp(model, "SM-S938", 7)))) {
++    size_t hashes_size = 0;
++    if (snprintf(path, sizeof path, "%s/lib/metal/24A446/cdhashes", config.runtime) < (int)sizeof path)
++      metal_cdhashes = read_file(path, &hashes_size, 40);
++    if (hashes_size == 40 &&
++        snprintf(path, sizeof path, "%s/lib/metal/24A446/NativeAdrenoMetal.gpuaddon", config.runtime) < (int)sizeof path)
++      runtime_metal.data = read_file(path, &runtime_metal.size, 64 << 20);
++    if (!runtime_metal.data || runtime_metal.size < 8 || memcmp(runtime_metal.data, "NGPUADD2", 8)) {
++      if (metal_cdhashes) LOGE("gpu: incomplete or invalid 24A446 Metal add-on");
++      free((void *)runtime_metal.data);
++      free(metal_cdhashes);
++      runtime_metal = (xl_blob){ 0 };
++      metal_cdhashes = NULL;
++    } else {
++      LOGI("gpu: 24A446 Metal runtime selected on Galaxy S25 family (%s)", model);
++      // Deadline mode uses the top KGSL clock only when the current frame would otherwise miss its deadline, then
++      // immediately gives control back to the kernel governor. Governor-only looked economical, but it prolonged
++      // work and kept the whole SoC active; deadline mode is both smoother and able to return to idle sooner.
++      if (!*config.gpu_level) strcpy(config.gpu_level, "deadline");
++      LOGI("gpu: S25 family Metal profile: KGSL level policy %s", config.gpu_level);
++    }
++  }
++#endif
++
++  if (xh_display_init(&config, &fb_width, &fb_height, &fb_hz)) return -1;
++  // A refresh rate or scale explicitly given in the kernel command line stays.
++  if (xh_display_boot_args(config.boot_args, sizeof config.boot_args, config.scale, fb_hz, config.display_format)) {
++    LOGE("no room in the boot arguments for the display's switches");
++    return -1;
++  }
++
+   // RAM: the kernel's window, then the GPU's pool (the memory of the renderer's that the guest maps: each 3D
+   // context's response buffer), then the video encoder's media pool (its V4L2 OUTPUT/CAPTURE buffers), then the boot
+   // framebuffer the kernel's console draws into. The GPU pool and the media pool both lie between the window's end and
+   // the framebuffer, which the hosted kernel lets a task map (0024-gpu-pool.patch, hosted_pa_in_gpu_pool, up to 64
+   // MiB): GPU_POOL_BYTES + MEDIA_POOL_BYTES must stay under that, so no new pmap patch is needed for the media pool.
+   uint64_t fb_bytes = ((uint64_t)fb_width * fb_height * 4 + 0x1fffff) & ~0x1fffffull;
+-  uint64_t pool_bytes = strcmp(config.gpu, "2d") ? GPU_POOL_BYTES : 0;
++  uint64_t pool_bytes = (runtime_metal.data || strcmp(config.gpu, "2d")) ? GPU_POOL_BYTES : 0;
+   uint64_t media_bytes = strcmp(config.encoder, "off") ? MEDIA_POOL_BYTES : 0;
+   uint64_t window = config.ram_bytes - fb_bytes - pool_bytes - media_bytes;
+   // 2 MiB host pages for the RAM where this kernel allows them (fix-ram-hugepages; ramfix.c xh_huge_choose): shmem THP
+@@ -557,7 +607,6 @@ static int boot(void)
+   xh_gic_notify = gic_line;
+   xh_gic_map();
+   xh_uart_init(XL_BOARD_UART);
+-  if (image_set_open()) return -1;
+   for (unsigned i = 0; i < config.ndisk; i++) {
+     xh_blk *disk = xh_blk_open(&config.disk[i], &error);
+     if (!disk) { LOGE("disk %s: %s (%s)", config.disk[i].path, error, strerror(errno)); return -1; }
+@@ -816,10 +865,17 @@ static int boot(void)
+   machine.display_height = fb_height;
+   machine.display_scale = config.scale;
+   machine.display_hz = fb_hz;
+-  // Signed text the kernel changes at page-in (/chosen text-fixups): the configured ones, and what the UI scale needs.
++  // The kernel checks the original bytes before applying the configured and build-specific text fixups.
+   if (config.scale_fixup)
+     config.text_fixups_length = xh_scale_fixups(have_image_set ? image_set.build : NULL, config.scale, config.text_fixups,
+                                                 config.text_fixups_length, sizeof config.text_fixups);
++  // Route CoreBrightness to the panel even when backboardd never initializes the Metal plug-in.
++  if (brightness && have_image_set) {
++    unsigned before = config.text_fixups_length;
++    config.text_fixups_length = xh_backlight_fixup(image_set.build, config.boot_args, config.text_fixups,
++                                                  before, sizeof config.text_fixups);
++    if (config.text_fixups_length != before) LOGI("brightness: queued the 24A446 CoreBrightness panel fixup");
++  }
+   if (config.text_fixups_length) {
+     machine.text_fixups = config.text_fixups;
+     machine.text_fixups_length = config.text_fixups_length;
+@@ -831,11 +887,19 @@ static int boot(void)
+   machine.user_va_limit = xh_tasks_va_limit();
+   machine.host_page_size = g_info.host_page_size;
+   if (getentropy(machine.random_seed, sizeof machine.random_seed)) { LOGE("no entropy for the kernel's seed"); return -1; }
+-  xl_blob ramdisk = sidecar("ramdisk", 1ull << 30), trust = sidecar("trustcache", 16 << 20), addon = sidecar("gpuaddon", 64 << 20),
+-          policies = sidecar("vroot", 128 << 20);
++  xl_blob ramdisk = sidecar("ramdisk", 1ull << 30), policies = sidecar("vroot", 128 << 20);
++  if (runtime_metal.data && gpu3d) {
++    addon = runtime_metal;
++    LOGI("gpu: supplying the runtime's verified Metal add-on to iOS (%zu bytes)", addon.size);
++  } else {
++    free((void *)runtime_metal.data);
++    free(metal_cdhashes);
++    metal_cdhashes = NULL;
++  }
+   // Apple's trust caches of the set (IM4P) and the owner module, as the sidecar the kernel takes, unless one is shipped.
+   if (!trust.data && have_image_set && xh_imageset_find(&image_set, "trust/static.trustcache")) {
+-    trust = xh_imageset_trustcaches(&image_set, &error);
++    trust = xh_imageset_trustcaches(&image_set, metal_cdhashes, &error);
++    free(metal_cdhashes);
+     if (!trust.data) { LOGE("trust caches of %s: %s", config.image, error); return -1; }
+     LOGI("trust caches: %u modules from the image set, %zu bytes", (unsigned)trust.data[0], trust.size);
+   }
+@@ -1232,9 +1296,6 @@ int main(int argc, char **argv)
+     snprintf(pid, sizeof pid, "%d\n", getpid());
+     session_file("xnuhost.pid", pid);
+   }
+-  if (xh_display_init(&config, &fb_width, &fb_height, &fb_hz)) return EXIT_SETUP;
+-  // The display driver's scale and refresh rate go on the kernel's command line (a value given there stays).
+-  if (xh_display_boot_args(config.boot_args, sizeof config.boot_args, config.scale, fb_hz, config.display_format)) { LOGE("no room in the boot arguments for the display's switches"); return EXIT_SETUP; }
+   // 24A446's bluetoothd with the virtual machine hidden takes its chip path and dies (SIGSEGV at 0x350) in a loop that
+   // launchd then throttles for 1200 s (phone and PC, 2026-11-14; docs/hardware.md 4): said, not changed. [I] Its chip
+   // factory finds no chip for transport-encoding 1 outside a VM (only transport 9 or a product of its table gives one),
