@@ -93,15 +93,15 @@ jobs:
         run: |
           apk=app-android/app/build/outputs/apk/full/debug/app-full-debug.apk
           test -s "$apk"
-          cp "$apk" OneiOS-S25-Series-0.5.16.apk
-          sha256sum OneiOS-S25-Series-0.5.16.apk > OneiOS-S25-Series-0.5.16.apk.sha256
+          cp "$apk" OneiOS-S25-Series-0.5.17-s25battery.apk
+          sha256sum OneiOS-S25-Series-0.5.17-s25battery.apk > OneiOS-S25-Series-0.5.17-s25battery.apk.sha256
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: OneiOS-S25-Series-0.5.16
+          name: OneiOS-S25-Series-0.5.17-s25battery
           path: |
-            source/OneiOS-S25-Series-0.5.16.apk
-            source/OneiOS-S25-Series-0.5.16.apk.sha256
+            source/OneiOS-S25-Series-0.5.17-s25battery.apk
+            source/OneiOS-S25-Series-0.5.17-s25battery.apk.sha256
           if-no-files-found: error
           retention-days: 30
