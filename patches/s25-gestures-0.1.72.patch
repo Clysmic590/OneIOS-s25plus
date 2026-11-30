@@ -1,0 +1,21 @@
+diff --git a/tools/oneios-tool/crates/oneios-kernel/src/staged/hid.rs b/tools/oneios-tool/crates/oneios-kernel/src/staged/hid.rs
+index fa24b9e..780df15 100644
+--- a/tools/oneios-tool/crates/oneios-kernel/src/staged/hid.rs
++++ b/tools/oneios-tool/crates/oneios-kernel/src/staged/hid.rs
+@@ -13,9 +13,15 @@ pub const HID: &[(&str, &str)] = &[
+      "        self->buttons=static_cast<uint8_t>(uintptr_t(mask)&0x1f);   // OneiOS: Home and the ringer switch too\n"),
+     ("static const int32_t kEdgeX=48*65536/3048,kEdgeY=48*65536/2032;",
+      concat!("static const int32_t kEdgeX=", edge_pixels!(), "*65536/", panel_x!(), ",kEdgeY=", edge_pixels!(), "*65536/", panel_y!(),
+-             ";   // OneiOS: ", edge_pixels!(), " px of ", panel_x!(), " x ", panel_y!(), "\n",
++             ",kEdgeBottom=96*65536/", panel_y!(),
++             ";   // OneiOS: 54 px at the sides/top, 96 px at the bottom for the home indicator\n",
+              "// OneiOS: where the last contact began and where the last one lifted, for the log (OneiOSHidInput.cpp).\n",
+              "extern \"C\" {extern volatile int32_t oneios_touch_last[4];}")),
++    ("        fromEdge[index]=x<kEdgeX || x>65536-kEdgeX || y<kEdgeY || y>65536-kEdgeY;\n",
++     concat!("        // OneiOS: the S25 home indicator sits just outside the original 54 px band. Keep the\n",
++             "        // side/top rejection narrow, but let a natural swipe beginning on the indicator count\n",
++             "        // as a bottom-edge gesture for the contact's whole lifetime.\n",
++             "        fromEdge[index]=x<kEdgeX || x>65536-kEdgeX || y<kEdgeY || y>65536-kEdgeBottom;\n")),
+     ("        native_touch_edge_stats[1]=native_touch_edge_stats[1]+1;\n",
+      concat!("        native_touch_edge_stats[1]=native_touch_edge_stats[1]+1;\n",
+              "        oneios_touch_last[0]=x;oneios_touch_last[1]=y;   // OneiOS\n")),
