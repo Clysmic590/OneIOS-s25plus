@@ -18,15 +18,15 @@ diff --git a/runtime/xnuhost/src/config.c b/runtime/xnuhost/src/config.c
 -      if (c->ram_gpu_reserve < 0) c->ram_gpu_reserve = 512ll << 20;
 +      // MiB free, and Android killed xnuhost. The later 6.5 GiB experiment also failed: a 32-minute S25+ session
 +      // accumulated 1.7-2.0 GiB of imported Metal/KGSL memory, drove host MemAvailable below 700 MiB, unlocked the
-+      // guest and swapped 1.8 GiB of it. Keep a lower explicit percentage; otherwise cap the family at 52%, which
-+      // is 5632 MiB after the 256 MiB sizing step on this 11113 MiB S25/S25+ host.
-+      if (c->ram_bytes == 0 && (c->ram_percent < 0 || c->ram_percent > 52))
-+        c->ram_percent = 52;
-+      // PosterBoard can start many Metal extensions at once. Reserve 1.5 GiB for their measured imported memory.
-+      if (c->ram_gpu_reserve < 0) c->ram_gpu_reserve = 1536ll << 20;
++      // guest and swapped 1.8 GiB of it. Cap the family at 56%, which is 6144 MiB after the 256 MiB sizing step
++      // on the 11113 MiB S25/S25+ host: enough for iOS without repeating the 6.5 GiB overcommit.
++      if (c->ram_bytes == 0 && (c->ram_percent < 0 || c->ram_percent > 56))
++        c->ram_percent = 56;
++      // Keep a full GiB outside the guest for Metal/KGSL imports; the valve below remains the last-resort guard.
++      if (c->ram_gpu_reserve < 0) c->ram_gpu_reserve = 1024ll << 20;
        if (c->ram_unlock_below < (1024ll << 20)) c->ram_unlock_below = 1024ll << 20;
 -      fprintf(stderr, "xnuhost: S25+ memory safety: automatic RAM at most 60%% (6.5 GiB here), GPU reserve 512 MiB, unlock valve 1024 MiB\n");
-+      fprintf(stderr, "xnuhost: S25 family memory safety: automatic RAM at most 52%% (about 5.5 GiB here), GPU reserve 1536 MiB, unlock valve 1024 MiB\n");
++      fprintf(stderr, "xnuhost: S25 family memory safety: automatic RAM at most 56%% (6 GiB here), GPU reserve 1024 MiB, unlock valve 1024 MiB\n");
        // The S25+ exclusive stream stopped accepting frames while iOS was still producing them.
 -      if (!getenv("ONEIOS_AUDIO_MMAP") && !setenv("ONEIOS_AUDIO_MMAP", "off", 0))
 +      if (plus && !getenv("ONEIOS_AUDIO_MMAP") && !setenv("ONEIOS_AUDIO_MMAP", "off", 0))
