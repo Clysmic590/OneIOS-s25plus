@@ -1,4 +1,4 @@
-name: Build S25 family full-performance runtime (0.1.55 method)
+name: Build S25 family full-performance runtime
 on:
   push:
     paths:
@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
-      VERSION: 0.1.63-s25full
+      VERSION: 0.1.64-s25full
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
@@ -40,34 +40,35 @@ jobs:
         run: |
           scripts/setup/get-references.sh virglrenderer
           test -f external/virglrenderer/src/drm/drm2kgsl/drm2kgsl_renderer.c
-      - name: Import the matching upstream tool, kernel and GPU payload
+      - name: Fetch matching iOS 27.0.1 kernel
         working-directory: source
         env:
-          UPSTREAM_URL: https://github.com/akshaynexus/OneiOS/releases/download/v0.1.54/oneios-runtime-0.1.54-arm64.tar.zst
-          UPSTREAM_SHA256: 654a7d4df719aafacf1aecadb486e29c2e1c876aeb2cbd063766e42cf7857208
+          KERNEL_TAG: kernel-xnu-12377.121.6-ios-27.0.1-24A446-48114cb6e0e7
+          KERNEL_ARCHIVE: xnu-12377.121.6-ios-27.0.1-24A446-48114cb6e0e7.tar.zst
+          KERNEL_SHA256: f58377f42e6d4d018b39c1731a50c1c4670f67b2d95dc8b3e81b94aae4ded173
         run: |
-          mkdir -p out/upstream-runtime payload-stage/lib out/kernel/current
-          curl --fail --location --retry 3 "$UPSTREAM_URL" -o out/upstream-runtime.tar.zst
-          echo "$UPSTREAM_SHA256  out/upstream-runtime.tar.zst" | sha256sum -c -
-          zstd -dc out/upstream-runtime.tar.zst | tar -x -C out/upstream-runtime
-          test -x out/upstream-runtime/bin/oneios-tool
-          test -d out/upstream-runtime/kernel
-          cp -a out/upstream-runtime/kernel/. out/kernel/current/
-          for payload in guest metal; do
-            if [ -d "out/upstream-runtime/lib/$payload" ]; then
-              cp -a "out/upstream-runtime/lib/$payload" "payload-stage/lib/"
-            fi
-          done
+          mkdir -p out/kernel/current out/kernel/dl
+          gh release download "$KERNEL_TAG" --repo akshaynexus/OneiOS --pattern "$KERNEL_ARCHIVE" --dir out/kernel/dl
+          echo "$KERNEL_SHA256  out/kernel/dl/$KERNEL_ARCHIVE" | sha256sum -c -
+          zstd -dc "out/kernel/dl/$KERNEL_ARCHIVE" | tar -x -C out/kernel/current
           test -s out/kernel/current/xnu.macho
           test -s out/kernel/current/xnu.macho.build.json
-          test -d payload-stage/lib/guest
+      - name: Fetch format-2 oneios-tool
+        working-directory: source
+        env:
+          TOOL_RUNTIME_URL: https://github.com/akshaynexus/OneiOS/releases/download/v0.1.54/oneios-runtime-0.1.54-arm64.tar.zst
+          TOOL_RUNTIME_SHA256: 654a7d4df719aafacf1aecadb486e29c2e1c876aeb2cbd063766e42cf7857208
+        run: |
+          mkdir -p out/format2-tool
+          curl --fail --location --retry 3 "$TOOL_RUNTIME_URL" -o out/format2-tool/runtime.tar.zst
+          echo "$TOOL_RUNTIME_SHA256  out/format2-tool/runtime.tar.zst" | sha256sum -c -
+          zstd -dc out/format2-tool/runtime.tar.zst | tar -x -C out/format2-tool ./bin/oneios-tool
+          chmod 0755 out/format2-tool/bin/oneios-tool
+          test -s out/format2-tool/bin/oneios-tool
       - name: Build runtime
         working-directory: source
         env:
-          ONEIOS_BUILD_AEA: '1'
-          REQUIRE_KERNEL: '1'
-          ONEIOS_TOOL_ANDROID: ${{ github.workspace }}/source/out/upstream-runtime/bin/oneios-tool
-          PACKAGE_EXTRA_DIR: ${{ github.workspace }}/source/payload-stage
+          ONEIOS_TOOL_ANDROID: ${{ github.workspace }}/source/out/format2-tool/bin/oneios-tool
         run: runtime/package.sh "$VERSION"
       - name: Verify GPU and package
         working-directory: source
@@ -79,17 +80,15 @@ jobs:
           strings "$d/bin/xnuhost" | grep -q 'automatic RAM at most 60%% (6.5 GiB here)'
           test -s "$d/kernel/xnu.macho"
           test -s "$d/kernel/xnu.macho.build.json"
-          test -x "$d/bin/oneios-tool"
-          test -d "$d/lib/guest"
-          find "$d/lib/guest" -type f -size +1M | grep -q .
+          grep -q '48114cb6e0e7' "$d/kernel/xnu.macho.build.json"
           (cd out/release && sha256sum -c oneios-runtime-$VERSION-arm64.tar.zst.sha256)
       - uses: actions/upload-artifact@v4
         with:
-          name: oneios-runtime-0.1.63-s25full
+          name: oneios-runtime-0.1.64-s25full
           path: |
-            source/out/release/oneios-runtime-0.1.63-s25full-arm64.tar.zst
-            source/out/release/oneios-runtime-0.1.63-s25full-arm64.tar.zst.sha256
-            source/out/release/oneios-runtime-0.1.63-s25full.runtime.json
+            source/out/release/oneios-runtime-0.1.64-s25full-arm64.tar.zst
+            source/out/release/oneios-runtime-0.1.64-s25full-arm64.tar.zst.sha256
+            source/out/release/oneios-runtime-0.1.64-s25full.runtime.json
           if-no-files-found: error
           retention-days: 14
 
