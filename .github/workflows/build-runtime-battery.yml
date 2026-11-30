@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
-      VERSION: 0.1.56-s25battery
+      VERSION: 0.1.57-s25kernel
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
@@ -40,16 +40,19 @@ jobs:
         run: |
           scripts/setup/get-references.sh virglrenderer
           test -f external/virglrenderer/src/drm/drm2kgsl/drm2kgsl_renderer.c
-      - name: Fetch pinned XNU kernel
+      - name: Fetch matching iOS 27.0.1 kernel
         working-directory: source
+        env:
+          KERNEL_TAG: kernel-xnu-12377.121.6-ios-27.0.1-24A446-48114cb6e0e7
+          KERNEL_ARCHIVE: xnu-12377.121.6-ios-27.0.1-24A446-48114cb6e0e7.tar.zst
+          KERNEL_SHA256: f58377f42e6d4d018b39c1731a50c1c4670f67b2d95dc8b3e81b94aae4ded173
         run: |
-          if [ -s kernel/release-kernel.txt ]; then
-            read -r tag sha < kernel/release-kernel.txt
-            mkdir -p out/kernel/current out/kernel/dl
-            gh release download "$tag" --repo akshaynexus/OneiOS --pattern 'xnu-*.tar.zst' --dir out/kernel/dl
-            echo "$sha  $(ls out/kernel/dl/xnu-*.tar.zst)" | sha256sum -c -
-            zstd -dc out/kernel/dl/xnu-*.tar.zst | tar -x -C out/kernel/current
-          fi
+          mkdir -p out/kernel/current out/kernel/dl
+          gh release download "$KERNEL_TAG" --repo akshaynexus/OneiOS --pattern "$KERNEL_ARCHIVE" --dir out/kernel/dl
+          echo "$KERNEL_SHA256  out/kernel/dl/$KERNEL_ARCHIVE" | sha256sum -c -
+          zstd -dc "out/kernel/dl/$KERNEL_ARCHIVE" | tar -x -C out/kernel/current
+          test -s out/kernel/current/xnu.macho
+          test -s out/kernel/current/xnu.macho.build.json
       - name: Build runtime
         working-directory: source
         run: runtime/package.sh "$VERSION"
@@ -61,14 +64,17 @@ jobs:
           strings "$d/bin/xnuhost" | grep -q 'drm2kgsl on'
           strings "$d/bin/xnuhost" | grep -q 'speaker closes after 3 s of silence'
           strings "$d/bin/xnuhost" | grep -q 'automatic RAM at most 60%% (6.5 GiB here)'
+          test -s "$d/kernel/xnu.macho"
+          test -s "$d/kernel/xnu.macho.build.json"
+          grep -q '48114cb6e0e7' "$d/kernel/xnu.macho.build.json"
           (cd out/release && sha256sum -c oneios-runtime-$VERSION-arm64.tar.zst.sha256)
       - uses: actions/upload-artifact@v4
         with:
-          name: oneios-runtime-0.1.56-s25battery
+          name: oneios-runtime-0.1.57-s25kernel
           path: |
-            source/out/release/oneios-runtime-0.1.56-s25battery-arm64.tar.zst
-            source/out/release/oneios-runtime-0.1.56-s25battery-arm64.tar.zst.sha256
-            source/out/release/oneios-runtime-0.1.56-s25battery.runtime.json
+            source/out/release/oneios-runtime-0.1.57-s25kernel-arm64.tar.zst
+            source/out/release/oneios-runtime-0.1.57-s25kernel-arm64.tar.zst.sha256
+            source/out/release/oneios-runtime-0.1.57-s25kernel.runtime.json
           if-no-files-found: error
           retention-days: 14
 
