@@ -5,7 +5,8 @@ on:
   push:
     branches: [main]
     paths:
-      - patches/s25-plus-app.patch
+      - .github/workflows/build-apk.yml
+      - patches/s25-series-0.5.95-full-performance.patch
 
 permissions:
   contents: read
@@ -21,18 +22,22 @@ jobs:
         with:
           path: patch
 
-      - name: Checkout companion app at the patch's base revision
+      - name: Checkout OneOS 0.5.95
         uses: actions/checkout@v4
         with:
           repository: akshaynexus/OneOS
-          ref: bdf3db05e0aaacf996d1ec2a1bd3f0019b0a7f82
+          ref: e264c758360d345460244e09611c20795663a9ac
           path: source
 
       - name: Apply Galaxy S25 app patch
         working-directory: source
         run: |
-          git apply --check ../patch/patches/s25-plus-app.patch
-          git apply ../patch/patches/s25-plus-app.patch
+          git apply --check ../patch/patches/s25-series-0.5.95-full-performance.patch
+          git apply ../patch/patches/s25-series-0.5.95-full-performance.patch
+          grep -q 'ram-percent=60' switcher/assets/oneios_switch.sh
+          grep -q 'preserve_max=1' switcher/assets/oneios_switch.sh
+          grep -q 'cmd activity kill-all' switcher/assets/oneios_switch.sh
+          ! grep -q 'gpu_mode=2d' switcher/assets/oneios_switch.sh
 
       - name: Java 21
         uses: actions/setup-java@v4
@@ -86,22 +91,23 @@ jobs:
 
       - name: Build debug APK
         working-directory: source/app-android
-        run: ./gradlew --no-daemon -PoneiosDiagnostics=true :app:assembleFullDebug
+        run: ./gradlew --no-daemon :app:assembleFullDebug
 
       - name: Prepare APK and checksum
         working-directory: source
         run: |
           apk=app-android/app/build/outputs/apk/full/debug/app-full-debug.apk
           test -s "$apk"
-          cp "$apk" OneiOS-S25-Series-0.5.17-s25battery.apk
-          sha256sum OneiOS-S25-Series-0.5.17-s25battery.apk > OneiOS-S25-Series-0.5.17-s25battery.apk.sha256
+          cp "$apk" OneiOS-S25-Series-0.5.95-s25full.apk
+          sha256sum OneiOS-S25-Series-0.5.95-s25full.apk > OneiOS-S25-Series-0.5.95-s25full.apk.sha256
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: OneiOS-S25-Series-0.5.17-s25battery
+          name: OneiOS-S25-Series-0.5.95-s25full
           path: |
-            source/OneiOS-S25-Series-0.5.17-s25battery.apk
-            source/OneiOS-S25-Series-0.5.17-s25battery.apk.sha256
+            source/OneiOS-S25-Series-0.5.95-s25full.apk
+            source/OneiOS-S25-Series-0.5.95-s25full.apk.sha256
           if-no-files-found: error
           retention-days: 30
+
