@@ -94,9 +94,9 @@ jobs:
         with:
           name: oneios-runtime-0.1.72-s25gesture
           path: |
-            source/out/release/oneios-runtime-0.1.71-s25gpusync-arm64.tar.zst
-            source/out/release/oneios-runtime-0.1.71-s25gpusync-arm64.tar.zst.sha256
-            source/out/release/oneios-runtime-0.1.71-s25gpusync.runtime.json
+            source/out/release/oneios-runtime-0.1.72-s25gesture-arm64.tar.zst
+            source/out/release/oneios-runtime-0.1.72-s25gesture-arm64.tar.zst.sha256
+            source/out/release/oneios-runtime-0.1.72-s25gesture.runtime.json
           if-no-files-found: error
           retention-days: 14
 
