@@ -4,6 +4,7 @@ on:
     paths:
       - .github/workflows/build-runtime-battery.yml
       - patches/s25-family-battery-0.1.56.patch
+      - patches/s25-imageset-api-0.1.56.patch
   workflow_dispatch:
 
 permissions:
@@ -22,13 +23,14 @@ jobs:
         run: |
           git clone https://github.com/akshaynexus/OneiOS.git source
           git -C source checkout 7b81012615f2278460ffa3996aa56d6889277095
-          sed -i 's/\r$//' patches/s25-plus-runtime.patch patches/s25-family-battery-0.1.56.patch
+          sed -i 's/\r$//' patches/s25-plus-runtime.patch patches/s25-family-battery-0.1.56.patch patches/s25-imageset-api-0.1.56.patch
           # The battery patch below carries the final complete versions of these two files.
           # Exclude their older copies from the broad runtime patch instead of applying overlapping diffs twice.
           git -C source apply \
             --exclude=runtime/xnuhost/src/config.c \
             --exclude=runtime/xnuhost/src/main.c \
             ../patches/s25-plus-runtime.patch
+          git -C source apply ../patches/s25-imageset-api-0.1.56.patch
           git -C source apply ../patches/s25-family-battery-0.1.56.patch
       - name: Set up Android and Rust build tools
         working-directory: source
