@@ -1,0 +1,27 @@
+diff --git a/runtime/xnuhost/src/config.c b/runtime/xnuhost/src/config.c
+--- a/runtime/xnuhost/src/config.c
++++ b/runtime/xnuhost/src/config.c
+@@ -337,6 +337,7 @@ int xh_config_finish(xh_config *c)
+   char device[PROP_VALUE_MAX], model[PROP_VALUE_MAX];
+   static const char buttons[] = " oneios-hid-buttons-builtin=1";
+   static const char adaptive_vsync[] = " sheng-vsync-fixed=0";
++  static const char gpu_read_wait[] = " oneios-gpu-read-wait=1";
+   static const char compressor[] = " vm_compressor=4";
+   if (!strcmp(c->mode, "takeover") && __system_property_get("ro.product.device", device) > 0 &&
+       __system_property_get("ro.product.model", model) > 0) {
+@@ -359,6 +360,14 @@ int xh_config_finish(xh_config *c)
+       }
+       if (adaptive)
+         fprintf(stderr, "xnuhost: Galaxy S25 adaptive 24..120 Hz display reporting enabled (%s)\n", model);
++      // The pinned Metal plug-in does not ask SurfaceAwaitWriters itself. Without this, KGSL can run backboardd's
++      // higher-priority composition before a widget or poster finishes drawing the IOSurface it samples, producing
++      // torn icons, corrupted text and stale tiles. The kernel waits only for an actual in-flight writer.
++      used = strlen(c->boot_args);
++      if (!has_switch(c->boot_args, "oneios-gpu-read-wait") && sizeof gpu_read_wait <= sizeof c->boot_args - used) {
++        memcpy(c->boot_args + used, gpu_read_wait, sizeof gpu_read_wait);
++        fprintf(stderr, "xnuhost: Galaxy S25 compositor waits for unfinished Metal surfaces (%s)\n", model);
++      }
+       // Images made before the S25 battery profile may still request the old 150 ms top-clock hold. Deadline mode
+       // boosts only a frame that is actually in danger of missing and returns the Adreno governor to idle at once.
+       if (!strcmp(c->gpu_level, "hold")) {
+
