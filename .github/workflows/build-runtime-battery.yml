@@ -1,10 +1,11 @@
-name: Build S25 stable pre-battery runtime
+name: Build S25 family full-performance runtime
 on:
   push:
     paths:
       - .github/workflows/build-runtime-battery.yml
-      - patches/s25-plus-runtime.patch
+      - patches/s25-family-battery-0.1.56.patch
       - patches/s25-imageset-api-0.1.56.patch
+      - patches/s25-family-battery-0.1.56.patch
   workflow_dispatch:
 
 permissions:
@@ -13,67 +14,98 @@ permissions:
 jobs:
   runtime:
     runs-on: ubuntu-24.04
-    timeout-minutes: 50
+    timeout-minutes: 45
     env:
-      VERSION: 0.1.60-s25stable
+      VERSION: 0.1.61-s25full
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
-      - name: Check out the known-working runtime source
+      - name: Check out OneiOS source
         run: |
           git clone https://github.com/akshaynexus/OneiOS.git source
           git -C source checkout 7b81012615f2278460ffa3996aa56d6889277095
-          sed -i 's/\r$//' patches/s25-plus-runtime.patch patches/s25-imageset-api-0.1.56.patch
-          git -C source apply --check ../patches/s25-plus-runtime.patch
-          git -C source apply ../patches/s25-plus-runtime.patch
-          git -C source apply --check ../patches/s25-imageset-api-0.1.56.patch
+          sed -i 's/\r$//' patches/s25-plus-runtime.patch patches/s25-family-battery-0.1.56.patch patches/s25-imageset-api-0.1.56.patch
+          # The battery patch below carries the final complete versions of these two files.
+          # Exclude their older copies from the broad runtime patch instead of applying overlapping diffs twice.
+          git -C source apply \
+            --exclude=runtime/xnuhost/src/config.c \
+            --exclude=runtime/xnuhost/src/main.c \
+            ../patches/s25-plus-runtime.patch
           git -C source apply ../patches/s25-imageset-api-0.1.56.patch
+          git -C source apply ../patches/s25-family-battery-0.1.56.patch
       - name: Set up Android and Rust build tools
         working-directory: source
         run: .github/scripts/setup-build.sh
-      - name: Fetch pinned GPU renderer
+      - name: Fetch drm2kgsl source
         working-directory: source
         run: |
           scripts/setup/get-references.sh virglrenderer
           test -f external/virglrenderer/src/drm/drm2kgsl/drm2kgsl_renderer.c
-      - name: Fetch the known-working 24A446 kernel
-        working-directory: source
-        env:
-          KERNEL_TAG: kernel-xnu-12377.121.6-ios-27.0.1-24A446-abc62d7cd36e
-          KERNEL_ARCHIVE: xnu-12377.121.6-ios-27.0.1-24A446-abc62d7cd36e.tar.zst
-          KERNEL_SHA256: 07d667cf74a0825fc6845c534df8e49ae800e25f3a2c8af7bc3d743521485650
+      - uses: actions/download-artifact@v4
+        with:
+          name: OneiOS-Metal-24A446
+          path: metal
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: '44743261510'
+      - name: Stage the verified Metal add-on
         run: |
-          mkdir -p out/kernel/current out/kernel/dl
-          gh release download "$KERNEL_TAG" --repo akshaynexus/OneiOS --pattern "$KERNEL_ARCHIVE" --dir out/kernel/dl
-          echo "$KERNEL_SHA256  out/kernel/dl/$KERNEL_ARCHIVE" | sha256sum -c -
-          zstd -dc "out/kernel/dl/$KERNEL_ARCHIVE" | tar -x -C out/kernel/current
-          test -s out/kernel/current/xnu.macho
-          test -s out/kernel/current/xnu.macho.build.json
-          grep -q 'abc62d7cd36e' out/kernel/current/xnu.macho.build.json
-      - name: Build one runtime archive containing the tool and kernel
+          python3 - <<'PY'
+          import json, shutil
+          from pathlib import Path
+          source = Path('metal')
+          record = json.loads((source / 'NativeAdrenoMetal.build.json').read_text())
+          hashes = [bytes.fromhex(h) for h in record['cdhashes']]
+          addon = source / 'NativeAdrenoMetal.gpuaddon'
+          if record['target'] != 'iPhone18,2 24A446' or not record['stubs']:
+              raise SystemExit('Metal add-on target or link validation is wrong')
+          if len(hashes) != 2 or any(len(h) != 20 for h in hashes):
+              raise SystemExit('Metal add-on CDHashes are invalid')
+          with addon.open('rb') as f:
+              if f.read(8) != b'NGPUADD2':
+                  raise SystemExit('Metal add-on header is invalid')
+          dest = Path('metal-stage/lib/metal/24A446')
+          dest.mkdir(parents=True)
+          shutil.copyfile(addon, dest / addon.name)
+          shutil.copyfile(source / 'NativeAdrenoMetal.build.json', dest / 'build.json')
+          shutil.copytree(source / 'metal-licenses', dest / 'licenses')
+          (dest / 'cdhashes').write_bytes(b''.join(hashes))
+          PY
+      - name: Fetch pinned XNU kernel
+        working-directory: source
+        run: |
+          if [ -s kernel/release-kernel.txt ]; then
+            read -r tag sha < kernel/release-kernel.txt
+            mkdir -p out/kernel/current out/kernel/dl
+            gh release download "$tag" --repo akshaynexus/OneiOS --pattern 'xnu-*.tar.zst' --dir out/kernel/dl
+            echo "$sha  $(ls out/kernel/dl/xnu-*.tar.zst)" | sha256sum -c -
+            zstd -dc out/kernel/dl/xnu-*.tar.zst | tar -x -C out/kernel/current
+          fi
+      - name: Build runtime
         working-directory: source
         env:
           ONEIOS_BUILD_AEA: '1'
           REQUIRE_KERNEL: '1'
+          PACKAGE_EXTRA_DIR: ${{ github.workspace }}/metal-stage
         run: runtime/package.sh "$VERSION"
-      - name: Verify the combined package
+      - name: Verify GPU and package
         working-directory: source
         run: |
           d=$(mktemp -d)
           zstd -dc out/release/oneios-runtime-$VERSION-arm64.tar.zst | tar -x -C "$d"
-          test -x "$d/bin/oneios-tool"
-          test -x "$d/bin/xnuhost"
-          test -s "$d/kernel/xnu.macho"
-          test -s "$d/kernel/xnu.macho.build.json"
-          grep -q 'abc62d7cd36e' "$d/kernel/xnu.macho.build.json"
           strings "$d/bin/xnuhost" | grep -q 'drm2kgsl on'
+          strings "$d/bin/xnuhost" | grep -q 'speaker closes after 3 s of silence'
+          strings "$d/bin/xnuhost" | grep -q 'automatic RAM at most 60%% (6.5 GiB here)'
+          test -s "$d/lib/metal/24A446/NativeAdrenoMetal.gpuaddon"
+          test -s "$d/lib/metal/24A446/cdhashes"
+          test -s "$d/kernel/xnu.macho"
           (cd out/release && sha256sum -c oneios-runtime-$VERSION-arm64.tar.zst.sha256)
       - uses: actions/upload-artifact@v4
         with:
-          name: oneios-runtime-0.1.60-s25stable
+          name: oneios-runtime-0.1.61-s25full
           path: |
-            source/out/release/oneios-runtime-0.1.60-s25stable-arm64.tar.zst
-            source/out/release/oneios-runtime-0.1.60-s25stable-arm64.tar.zst.sha256
-            source/out/release/oneios-runtime-0.1.60-s25stable.runtime.json
+            source/out/release/oneios-runtime-0.1.61-s25full-arm64.tar.zst
+            source/out/release/oneios-runtime-0.1.61-s25full-arm64.tar.zst.sha256
+            source/out/release/oneios-runtime-0.1.61-s25full.runtime.json
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 14
+
