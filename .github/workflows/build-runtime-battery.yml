@@ -7,6 +7,7 @@ on:
       - patches/s25-imageset-api-0.1.56.patch
       - patches/s25-memory-0.1.68.patch
       - patches/s25-gpu-sync-0.1.70.patch
+      - patches/s25-gestures-0.1.72.patch
   workflow_dispatch:
 
 permissions:
@@ -17,7 +18,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
-      VERSION: 0.1.71-s25gpusync
+      VERSION: 0.1.72-s25gesture
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
@@ -25,7 +26,7 @@ jobs:
         run: |
           git clone https://github.com/akshaynexus/OneiOS.git source
           git -C source checkout 7b81012615f2278460ffa3996aa56d6889277095
-          sed -i 's/\r$//' patches/s25-plus-runtime.patch patches/s25-family-battery-0.1.56.patch patches/s25-imageset-api-0.1.56.patch patches/s25-memory-0.1.68.patch patches/s25-gpu-sync-0.1.70.patch
+          sed -i 's/\r$//' patches/s25-plus-runtime.patch patches/s25-family-battery-0.1.56.patch patches/s25-imageset-api-0.1.56.patch patches/s25-memory-0.1.68.patch patches/s25-gpu-sync-0.1.70.patch patches/s25-gestures-0.1.72.patch
           # The battery patch below carries the final complete versions of these two files.
           # Exclude their older copies from the broad runtime patch instead of applying overlapping diffs twice.
           git -C source apply \
@@ -36,6 +37,8 @@ jobs:
           git -C source apply ../patches/s25-family-battery-0.1.56.patch
           git -C source apply ../patches/s25-memory-0.1.68.patch
           git -C source apply ../patches/s25-gpu-sync-0.1.70.patch
+          git -C source apply ../patches/s25-gestures-0.1.72.patch
+          grep -q 'kEdgeBottom=96' source/tools/oneios-tool/crates/oneios-kernel/src/staged/hid.rs
       - name: Set up Android and Rust build tools
         working-directory: source
         run: .github/scripts/setup-build.sh
@@ -89,7 +92,7 @@ jobs:
           (cd out/release && sha256sum -c oneios-runtime-$VERSION-arm64.tar.zst.sha256)
       - uses: actions/upload-artifact@v4
         with:
-          name: oneios-runtime-0.1.71-s25gpusync
+          name: oneios-runtime-0.1.72-s25gesture
           path: |
             source/out/release/oneios-runtime-0.1.71-s25gpusync-arm64.tar.zst
             source/out/release/oneios-runtime-0.1.71-s25gpusync-arm64.tar.zst.sha256
