@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
-      VERSION: 0.1.70-s25-gpusync
+      VERSION: 0.1.71-s25gpusync
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
@@ -89,11 +89,11 @@ jobs:
           (cd out/release && sha256sum -c oneios-runtime-$VERSION-arm64.tar.zst.sha256)
       - uses: actions/upload-artifact@v4
         with:
-          name: oneios-runtime-0.1.70-s25-gpusync
+          name: oneios-runtime-0.1.71-s25gpusync
           path: |
-            source/out/release/oneios-runtime-0.1.70-s25-gpusync-arm64.tar.zst
-            source/out/release/oneios-runtime-0.1.70-s25-gpusync-arm64.tar.zst.sha256
-            source/out/release/oneios-runtime-0.1.70-s25-gpusync.runtime.json
+            source/out/release/oneios-runtime-0.1.71-s25gpusync-arm64.tar.zst
+            source/out/release/oneios-runtime-0.1.71-s25gpusync-arm64.tar.zst.sha256
+            source/out/release/oneios-runtime-0.1.71-s25gpusync.runtime.json
           if-no-files-found: error
           retention-days: 14
 
