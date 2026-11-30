@@ -1,0 +1,86 @@
+diff --git a/runtime/xnuhost/src/imageset.c b/runtime/xnuhost/src/imageset.c
+index 7b8ca63..454fcda 100644
+--- a/runtime/xnuhost/src/imageset.c
++++ b/runtime/xnuhost/src/imageset.c
+@@ -267,6 +267,7 @@ int xh_imageset_load(const char *dir, xh_imageset *set, const char **error)
+   if (!js_u64(js_get(json, "format"), &number) || number != 1) FAIL("manifest.json: format is not 1");
+   if (!js_str(js_get(json, "name"), text, sizeof text) || strcmp(text, "oneios-image")) FAIL("manifest.json: name is not oneios-image");
+   if (!js_str(js_get(json, "build"), set->build, sizeof set->build)) FAIL("manifest.json: no build");
++  if (!js_str(js_get(json, "device"), set->device, sizeof set->device)) set->device[0] = 0;
+   const char *data = js_get(json, "data");
+   if (data && *data == '{') {
+     if (!js_str(js_get(data, "volume_uuid"), set->data_uuid, sizeof set->data_uuid) ||
+@@ -450,15 +451,27 @@ static int entry_order(const void *a, const void *b) { return memcmp(a, b, 20);
+ 
+ // The owner module: version 2, a UUID derived from its content, the CDHashes of
+ // overlay/userland/owner-trust.json sorted, each as a SHA-256 hash (type 2) with no flags.
+-static uint8_t *owner_module(const xh_imageset *set, size_t *length, const char **error)
++static uint8_t *owner_module(const xh_imageset *set, const uint8_t metal_cdhashes[40], size_t *length, const char **error)
+ {
+   size_t size = 0, count = 0, room = 0;
+   uint8_t *module = NULL;
++  char *json = NULL;
+   *length = 0;
+-  if (!xh_imageset_find(set, "overlay/userland/owner-trust.json")) return NULL;         // a set without the userland overlay
+-  char *json = (char *)listed(set, "overlay/userland/owner-trust.json", 4 << 20, &size, error);
+-  if (!json) return NULL;
+-  for (const char *e = js_first(js_get(json, "cdhashes")); e; e = js_next(e)) {
++  if (xh_imageset_find(set, "overlay/userland/owner-trust.json")) {
++    json = (char *)listed(set, "overlay/userland/owner-trust.json", 4 << 20, &size, error);
++    if (!json) return NULL;
++  }
++  if (metal_cdhashes) {
++    room = 64;
++    module = calloc(1, 24 + room * 24);
++    if (!module) FAIL("out of memory");
++    for (; count < 2; count++) {
++      uint8_t *entry = module + 24 + count * 24;
++      memcpy(entry, metal_cdhashes + count * 20, 20);
++      entry[20] = 2;
++    }
++  }
++  for (const char *e = json ? js_first(js_get(json, "cdhashes")) : NULL; e; e = js_next(e)) {
+     char text[48];
+     if (count == room) {
+       room = room ? room * 2 : 64;
+@@ -495,7 +508,7 @@ bad:
+   return NULL;
+ }
+ 
+-xl_blob xh_imageset_trustcaches(const xh_imageset *set, const char **error)
++xl_blob xh_imageset_trustcaches(const xh_imageset *set, const uint8_t metal_cdhashes[40], const char **error)
+ {
+   static const char *const names[] = { "trust/static.trustcache", "trust/system.trustcache", "trust/app.trustcache" };
+   xl_blob blob = { 0 };
+@@ -515,7 +528,7 @@ xl_blob xh_imageset_trustcaches(const xh_imageset *set, const char **error)
+       FAIL("a trust cache's payload is not a version 2 module (compressed or another version)");
+     count++;
+   }
+-  owner = owner_module(set, &owner_length, error);
++  owner = owner_module(set, metal_cdhashes, &owner_length, error);
+   if (!owner && *error) goto bad;
+   if (owner) { module[count] = owner; length[count++] = owner_length; }
+   total = 4 + count * 4;
+diff --git a/runtime/xnuhost/src/imageset.h b/runtime/xnuhost/src/imageset.h
+index e3804ad..5f71b23 100644
+--- a/runtime/xnuhost/src/imageset.h
++++ b/runtime/xnuhost/src/imageset.h
+@@ -28,7 +28,7 @@ typedef struct {
+ 
+ typedef struct {
+   char     dir[512];
+-  char     build[16];
++  char     build[16], device[24];
+   char     data_uuid[40], data_name[32];
+   unsigned store_gib;
+   unsigned nfiles;
+@@ -59,7 +59,8 @@ void xh_blk_set_verify(struct xh_blk *b, xh_verify *verify);      // blk.c
+ // DarwinBoot's sidecar (u32 count, u32 offsets[count], version 2 modules) from the set's three
+ // IM4P trust caches and, when overlay/userland/owner-trust.json lists CDHashes, one owner module.
+ // malloc'd; { NULL, 0 } with *error set when a file is missing or is not what it should be.
+-xl_blob xh_imageset_trustcaches(const xh_imageset *set, const char **error);
++// metal_cdhashes, when present, holds the two CDHashes of the verified runtime's Metal add-on.
++xl_blob xh_imageset_trustcaches(const xh_imageset *set, const uint8_t metal_cdhashes[40], const char **error);
+ // The payload of an IM4P ("IM4P", type, description, OCTET STRING): pointer into `data`.
+ bool xh_im4p_payload(const uint8_t *data, size_t size, const char type[4], const uint8_t **payload, size_t *length);
+ 
