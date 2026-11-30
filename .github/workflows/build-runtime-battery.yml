@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
-      VERSION: 0.1.65-s25full
+      VERSION: 0.1.66-s25full
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
@@ -53,8 +53,22 @@ jobs:
           zstd -dc "out/kernel/dl/$KERNEL_ARCHIVE" | tar -x -C out/kernel/current
           test -s out/kernel/current/xnu.macho
           test -s out/kernel/current/xnu.macho.build.json
+      - name: Fetch format-2 oneios-tool
+        working-directory: source
+        env:
+          TOOL_RUNTIME_URL: https://github.com/akshaynexus/OneiOS/releases/download/v0.1.54/oneios-runtime-0.1.54-arm64.tar.zst
+          TOOL_RUNTIME_SHA256: 654a7d4df719aafacf1aecadb486e29c2e1c876aeb2cbd063766e42cf7857208
+        run: |
+          mkdir -p out/format2-tool
+          curl --fail --location --retry 3 "$TOOL_RUNTIME_URL" -o out/format2-tool/runtime.tar.zst
+          echo "$TOOL_RUNTIME_SHA256  out/format2-tool/runtime.tar.zst" | sha256sum -c -
+          zstd -dc out/format2-tool/runtime.tar.zst | tar -x -C out/format2-tool ./bin/oneios-tool
+          chmod 0755 out/format2-tool/bin/oneios-tool
+          test -s out/format2-tool/bin/oneios-tool
       - name: Build runtime
         working-directory: source
+        env:
+          ONEIOS_TOOL_ANDROID: ${{ github.workspace }}/source/out/format2-tool/bin/oneios-tool
         run: runtime/package.sh "$VERSION"
       - name: Verify GPU and package
         working-directory: source
@@ -70,11 +84,11 @@ jobs:
           (cd out/release && sha256sum -c oneios-runtime-$VERSION-arm64.tar.zst.sha256)
       - uses: actions/upload-artifact@v4
         with:
-          name: oneios-runtime-0.1.65-s25full
+          name: oneios-runtime-0.1.66-s25full
           path: |
-            source/out/release/oneios-runtime-0.1.65-s25full-arm64.tar.zst
-            source/out/release/oneios-runtime-0.1.65-s25full-arm64.tar.zst.sha256
-            source/out/release/oneios-runtime-0.1.65-s25full.runtime.json
+            source/out/release/oneios-runtime-0.1.66-s25full-arm64.tar.zst
+            source/out/release/oneios-runtime-0.1.66-s25full-arm64.tar.zst.sha256
+            source/out/release/oneios-runtime-0.1.66-s25full.runtime.json
           if-no-files-found: error
           retention-days: 14
 
