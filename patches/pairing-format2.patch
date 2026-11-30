@@ -1,0 +1,89 @@
+diff --git a/tools/oneios-tool/crates/oneios-prelink/src/build.rs b/tools/oneios-tool/crates/oneios-prelink/src/build.rs
+index 64068a9..0d1fd22 100644
+--- a/tools/oneios-tool/crates/oneios-prelink/src/build.rs
++++ b/tools/oneios-tool/crates/oneios-prelink/src/build.rs
+@@ -42,7 +42,7 @@ pub struct Args {
+     /// The stub list (kernel/prelink/stubs-BUILD.json)
+     #[arg(long)]
+     pub stubs: String,
+-    /// The XnuPrelink checkout: its reviewed fixtures and the files the matcher signature is made of
++    /// The matcher folder: its reviewed fixtures (`fixtures/fileset-*-symbols.json`)
+     #[arg(long)]
+     pub xnuprelink: String,
+     /// The RELEASE kernel of the same source with symbols (build.sh's REFERENCE), optional
+@@ -156,7 +156,6 @@ fn pinned(profile: &str) -> Result<String> {
+ pub fn build(args: &Args) -> Result<Built> {
+     job::step("check");
+-    let fixture = format!("{}/fileset_match.py", args.xnuprelink);
+-    let mut needed = vec![&args.kernel, &args.kernelcache, &args.profile, &args.reviewed, &args.pairs, &args.stubs, &fixture];
++    let mut needed = vec![&args.kernel, &args.kernelcache, &args.profile, &args.reviewed, &args.pairs, &args.stubs];
+     needed.extend(args.more_reviewed.iter());
+     needed.extend(args.reference.iter());
+     for file in needed {
+@@ -165,6 +164,9 @@ pub fn build(args: &Args) -> Result<Built> {
+             return Err(Refused::NotFound(format!("{file} is missing")).into());
+         }
+     }
++    if !is_matcher_dir(Path::new(&args.xnuprelink)) {
++        return Err(Refused::NotFound(format!("{}/fixtures/fileset-*-symbols.json is missing", args.xnuprelink)).into());
++    }
+     let want = pinned(&args.profile)?;
+     if sha(&args.kernelcache)? != want {
+         return Err(Refused::Mismatch(format!("{} is not the kernelcache the profile pins ({want})", args.kernelcache)).into());
+@@ -369,3 +371,10 @@ pub fn run(args: Args) -> Result<()> {
+     println!("prelink: {} ({} bytes, sha256 {}...)", built.kc, built.bytes, &built.sha256[..16]);
+     Ok(())
+ }
++
++pub fn is_matcher_dir(dir: &Path) -> bool {
++    crate::matcher::is_matcher_dir(dir)
++}
++
++/// The app pairing-file format read by this tool.
++pub const KB_FORMAT: u32 = 2;
+diff --git a/tools/oneios-tool/crates/oneios-prelink/src/matcher.rs b/tools/oneios-tool/crates/oneios-prelink/src/matcher.rs
+index 2f68deb..3c2f662 100644
+--- a/tools/oneios-tool/crates/oneios-prelink/src/matcher.rs
++++ b/tools/oneios-tool/crates/oneios-prelink/src/matcher.rs
+@@ -49,13 +49,13 @@ pub struct Args {
+     xnuprelink: String,
+ }
+ 
+-/// XnuPrelink's matcher_signature(): SHA-256 over the matcher's sources and reviewed fixtures.
++/// SHA-256 over this matcher's version and its reviewed fixtures.
+ pub fn matcher_signature(xnuprelink: &Path) -> Result<String> {
+     use sha2::Digest;
+     let mut digest = sha2::Sha256::new();
+-    let mut paths = vec![xnuprelink.join("fileset_match.py"), xnuprelink.join("kc_image.py"), xnuprelink.join("fileset_shape.py")];
+-    paths.extend(fixtures(xnuprelink)?);
+-    for path in paths {
++    digest.update(format!("oneios-prelink matcher {MATCHER_VERSION}").as_bytes());
++    digest.update([0u8]);
++    for path in fixtures(xnuprelink)? {
+         digest.update(path.file_name().unwrap().as_encoded_bytes());
+         digest.update([0u8]);
+         digest.update(std::fs::read(&path).with_context(|| format!("{}", path.display()))?);
+@@ -63,6 +63,10 @@ pub fn matcher_signature(xnuprelink: &Path) -> Result<String> {
+     Ok(oneios_common::hex(&digest.finalize()))
+ }
+ 
++pub fn is_matcher_dir(dir: &Path) -> bool {
++    fixtures(dir).map(|f| !f.is_empty()).unwrap_or(false)
++}
++
+ /// fixtures/fileset-*-symbols.json, sorted.
+ pub fn fixtures(xnuprelink: &Path) -> Result<Vec<std::path::PathBuf>> {
+     let mut found = Vec::new();
+diff --git a/tools/oneios-tool/crates/oneios-serve/src/lib.rs b/tools/oneios-tool/crates/oneios-serve/src/lib.rs
+index dd9a21a..68f911e 100644
+--- a/tools/oneios-tool/crates/oneios-serve/src/lib.rs
++++ b/tools/oneios-tool/crates/oneios-serve/src/lib.rs
+@@ -750,6 +750,7 @@ pub fn main(cli: Cli) -> i32 {
+             .f("thermal", thermal.map(|t| t.to_vec()))
+             .f("battery_min", cli.battery_min)
+             .f("cmds", cmds)
++            .f("kb", oneios_prelink::build::KB_FORMAT)
+             .f("note", niced),
+     );
+     let shared = Arc::new(Shared { cx, queue: Mutex::new(Queue::default()), work: Condvar::new(), capture: Mutex::new(Some(capture)) });
+
