@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
-      VERSION: 0.1.62-s25full
+      VERSION: 0.1.63-s25full
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
@@ -40,18 +40,34 @@ jobs:
         run: |
           scripts/setup/get-references.sh virglrenderer
           test -f external/virglrenderer/src/drm/drm2kgsl/drm2kgsl_renderer.c
-      - name: Fetch pinned XNU kernel
+      - name: Import the matching upstream tool, kernel and GPU payload
         working-directory: source
+        env:
+          UPSTREAM_URL: https://github.com/akshaynexus/OneiOS/releases/download/v0.1.54/oneios-runtime-0.1.54-arm64.tar.zst
+          UPSTREAM_SHA256: 654a7d4df719aafacf1aecadb486e29c2e1c876aeb2cbd063766e42cf7857208
         run: |
-          if [ -s kernel/release-kernel.txt ]; then
-            read -r tag sha < kernel/release-kernel.txt
-            mkdir -p out/kernel/current out/kernel/dl
-            gh release download "$tag" --repo akshaynexus/OneiOS --pattern 'xnu-*.tar.zst' --dir out/kernel/dl
-            echo "$sha  $(ls out/kernel/dl/xnu-*.tar.zst)" | sha256sum -c -
-            zstd -dc out/kernel/dl/xnu-*.tar.zst | tar -x -C out/kernel/current
-          fi
+          mkdir -p out/upstream-runtime payload-stage/lib out/kernel/current
+          curl --fail --location --retry 3 "$UPSTREAM_URL" -o out/upstream-runtime.tar.zst
+          echo "$UPSTREAM_SHA256  out/upstream-runtime.tar.zst" | sha256sum -c -
+          zstd -dc out/upstream-runtime.tar.zst | tar -x -C out/upstream-runtime
+          test -x out/upstream-runtime/bin/oneios-tool
+          test -d out/upstream-runtime/kernel
+          cp -a out/upstream-runtime/kernel/. out/kernel/current/
+          for payload in guest metal; do
+            if [ -d "out/upstream-runtime/lib/$payload" ]; then
+              cp -a "out/upstream-runtime/lib/$payload" "payload-stage/lib/"
+            fi
+          done
+          test -s out/kernel/current/xnu.macho
+          test -s out/kernel/current/xnu.macho.build.json
+          test -d payload-stage/lib/guest
       - name: Build runtime
         working-directory: source
+        env:
+          ONEIOS_BUILD_AEA: '1'
+          REQUIRE_KERNEL: '1'
+          ONEIOS_TOOL_ANDROID: ${{ github.workspace }}/source/out/upstream-runtime/bin/oneios-tool
+          PACKAGE_EXTRA_DIR: ${{ github.workspace }}/source/payload-stage
         run: runtime/package.sh "$VERSION"
       - name: Verify GPU and package
         working-directory: source
@@ -61,14 +77,19 @@ jobs:
           strings "$d/bin/xnuhost" | grep -q 'drm2kgsl on'
           strings "$d/bin/xnuhost" | grep -q 'speaker closes after 3 s of silence'
           strings "$d/bin/xnuhost" | grep -q 'automatic RAM at most 60%% (6.5 GiB here)'
+          test -s "$d/kernel/xnu.macho"
+          test -s "$d/kernel/xnu.macho.build.json"
+          test -x "$d/bin/oneios-tool"
+          test -d "$d/lib/guest"
+          find "$d/lib/guest" -type f -size +1M | grep -q .
           (cd out/release && sha256sum -c oneios-runtime-$VERSION-arm64.tar.zst.sha256)
       - uses: actions/upload-artifact@v4
         with:
-          name: oneios-runtime-0.1.62-s25full
+          name: oneios-runtime-0.1.63-s25full
           path: |
-            source/out/release/oneios-runtime-0.1.62-s25full-arm64.tar.zst
-            source/out/release/oneios-runtime-0.1.62-s25full-arm64.tar.zst.sha256
-            source/out/release/oneios-runtime-0.1.62-s25full.runtime.json
+            source/out/release/oneios-runtime-0.1.63-s25full-arm64.tar.zst
+            source/out/release/oneios-runtime-0.1.63-s25full-arm64.tar.zst.sha256
+            source/out/release/oneios-runtime-0.1.63-s25full.runtime.json
           if-no-files-found: error
           retention-days: 14
 
