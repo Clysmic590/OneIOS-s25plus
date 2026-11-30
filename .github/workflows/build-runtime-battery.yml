@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
-      VERSION: 0.1.56-s25family-battery
+      VERSION: 0.1.56-s25battery
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
@@ -62,11 +62,11 @@ jobs:
           sha256sum -c out/release/oneios-runtime-$VERSION-arm64.tar.zst.sha256
       - uses: actions/upload-artifact@v4
         with:
-          name: oneios-runtime-0.1.56-s25family-battery
+          name: oneios-runtime-0.1.56-s25battery
           path: |
-            source/out/release/oneios-runtime-0.1.56-s25family-battery-arm64.tar.zst
-            source/out/release/oneios-runtime-0.1.56-s25family-battery-arm64.tar.zst.sha256
-            source/out/release/oneios-runtime-0.1.56-s25family-battery.runtime.json
+            source/out/release/oneios-runtime-0.1.56-s25battery-arm64.tar.zst
+            source/out/release/oneios-runtime-0.1.56-s25battery-arm64.tar.zst.sha256
+            source/out/release/oneios-runtime-0.1.56-s25battery.runtime.json
           if-no-files-found: error
           retention-days: 14
 
