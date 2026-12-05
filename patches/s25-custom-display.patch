@@ -1,0 +1,132 @@
+diff --git a/runtime/display/java/OneiOSDisplay.java b/runtime/display/java/OneiOSDisplay.java
+index 8d189c5..8a731d7 100644
+--- a/runtime/display/java/OneiOSDisplay.java
++++ b/runtime/display/java/OneiOSDisplay.java
+@@ -37,10 +37,24 @@ public final class OneiOSDisplay {
+ 
+     private static int usage() {
+         log("usage: oneios-display (--session DIR | --socket PATH) [--takeover] [--wait SECONDS] [--logical WxH]"
+-            + " [--hz N] [--format bgra|rgbx] [--dataspace auto|unknown|srgb|p3|scrgb|scrgb-linear] [--no-projection]");
++            + " [--hz N] [--format bgra|rgbx] [--dataspace auto|unknown|srgb|p3|scrgb|scrgb-linear] [--no-projection]"
++            + " [--compact-island|--no-compact-island]");
+         return 2;
+     }
+ 
++    /** The S25 family has a centred camera hole; cover it with the idle iPhone pill by default. */
++    static boolean compactIslandModel(String model) {
++        return model != null && (model.startsWith("SM-S931") || model.startsWith("SM-S936") || model.startsWith("SM-S938"));
++    }
++
++    private static boolean compactIslandByDefault() {
++        try {
++            Class<?> properties = Class.forName("android.os.SystemProperties");
++            String model = (String) properties.getMethod("get", String.class).invoke(null, "ro.product.model");
++            return compactIslandModel(model);
++        } catch (Throwable unavailable) { return false; }
++    }
++
+     /** The value of a --dataspace name; -2 for a name that is not one. */
+     static int dataspace(String name) {
+         for (int i = 0; i < DATASPACE_NAMES.length; i++) if (DATASPACE_NAMES[i].equals(name)) return DATASPACES[i];
+@@ -61,12 +75,14 @@ public final class OneiOSDisplay {
+     private static int run(String[] args) throws Exception {
+         String socket = null, lib = null, ready = null;
+         int wait = 30, hz = 0, format = BGRA_8888, dataspace = -1;
+-        boolean takeover = false, projection = true;
++        boolean takeover = false, projection = true, compactIsland = compactIslandByDefault();
+         int[] logical = null;
+         for (int i = 0; i < args.length; i++) {
+             String a = args[i];
+             if (a.equals("--takeover")) { takeover = true; continue; }
+             if (a.equals("--no-projection")) { projection = false; continue; }
++            if (a.equals("--compact-island")) { compactIsland = true; continue; }
++            if (a.equals("--no-compact-island")) { compactIsland = false; continue; }
+             if (i + 1 >= args.length) return usage();
+             String v = args[++i];
+             if (a.equals("--session")) { socket = v + "/display.sock"; ready = v + "/ready"; }
+@@ -105,6 +121,7 @@ public final class OneiOSDisplay {
+         log("panel " + panel[0] + "x" + panel[1] + " at " + hz + " Hz; the frame at " + fit[0] + "," + fit[1] + " " + fit[2] + "x" + fit[3]);
+ 
+         Object back = null, backQueue = null, backSurface = null, layer = null, queue = null, surface = null;
++        Object island = null, islandQueue = null, islandSurface = null;
+         int result;
+         try {
+             // Black behind the frame where its aspect leaves bars (and under its first buffer).
+@@ -112,7 +129,7 @@ public final class OneiOSDisplay {
+                 back = layer("OneiOS display background");
+                 backQueue = queue("OneiOS display background", back, panel[0], panel[1], RGBX_8888);
+                 backSurface = backQueue.getClass().getMethod("createSurface").invoke(backQueue);
+-                place(transaction, back, TOP - 1);
++                place(transaction, back, TOP - 2);
+                 tx(transaction, "apply", new Class<?>[]{});
+                 Class<?> rect = Class.forName("android.graphics.Rect");
+                 Object canvas = backSurface.getClass().getMethod("lockCanvas", rect).invoke(backSurface, (Object) null);
+@@ -138,18 +155,47 @@ public final class OneiOSDisplay {
+             tx(transaction, "setOpaque", new Class<?>[]{SC, boolean.class}, layer, true);   // the guest's X byte is not alpha
+             if (!tx(transaction, "setFrameRate", new Class<?>[]{SC, float.class, int.class}, layer, (float) hz, 0))
+                 log("no frame rate vote: surfaceflinger keeps its own refresh rate");
+-            place(transaction, layer, TOP);
++            place(transaction, layer, compactIsland ? TOP - 1 : TOP);
+             tx(transaction, "apply", new Class<?>[]{});
+             log("layer up");
++
++            // A real iPhone's idle compact island is mostly its physical sensor opening. The S25 has only a
++            // circular opening, so a single opaque SurfaceControl buffer supplies the missing capsule. It never
++            // animates or reposts and therefore adds no per-frame CPU/GPU work.
++            if (compactIsland) {
++                int iw = Math.max(1, Math.round(panel[0] * 0.286f));
++                int ih = Math.max(1, Math.round(panel[0] * 0.078f));
++                int ix = (panel[0] - iw) / 2;
++                int iy = Math.max(1, Math.round(panel[1] * 0.0085f));
++                island = layer("OneiOS compact island");
++                islandQueue = queue("OneiOS compact island", island, iw, ih, RGBX_8888);
++                islandSurface = islandQueue.getClass().getMethod("createSurface").invoke(islandQueue);
++                tx(transaction, "setPosition", new Class<?>[]{SC, float.class, float.class}, island, (float) ix, (float) iy);
++                tx(transaction, "setOpaque", new Class<?>[]{SC, boolean.class}, island, true);
++                place(transaction, island, TOP);
++                tx(transaction, "apply", new Class<?>[]{});
++                Class<?> rect = Class.forName("android.graphics.Rect");
++                Class<?> rectf = Class.forName("android.graphics.RectF");
++                Class<?> paintClass = Class.forName("android.graphics.Paint");
++                Object canvas = islandSurface.getClass().getMethod("lockCanvas", rect).invoke(islandSurface, (Object) null);
++                Object bounds = rectf.getConstructor(float.class, float.class, float.class, float.class)
++                    .newInstance(0f, 0f, (float) iw, (float) ih);
++                Object paint = paintClass.getConstructor().newInstance();
++                paintClass.getMethod("setColor", int.class).invoke(paint, 0xff000000);
++                canvas.getClass().getMethod("drawRoundRect", rectf, float.class, float.class, paintClass)
++                    .invoke(canvas, bounds, ih / 2f, ih / 2f, paint);
++                islandSurface.getClass().getMethod("unlockCanvasAndPost", Class.forName("android.graphics.Canvas")).invoke(islandSurface, canvas);
++                log("compact island " + iw + "x" + ih + " at " + ix + "," + iy + " (static, S25 camera mask)");
++            }
+             result = nRun(handle, surface, format, dataspace, ready);
+         } finally {
+-            for (Object gone : new Object[]{layer, back}) {
++            for (Object gone : new Object[]{island, layer, back}) {
+                 if (gone == null) continue;
+                 if (!tx(transaction, "remove", new Class<?>[]{SC}, gone)) tx(transaction, "hide", new Class<?>[]{SC}, gone);
+             }
+             tx(transaction, "apply", new Class<?>[]{});
+-            for (Object s : new Object[]{surface, backSurface}) if (s != null) quiet(s, "release");
+-            for (Object q : new Object[]{queue, backQueue}) if (q != null) quiet(q, "destroy");
++            for (Object s : new Object[]{islandSurface, surface, backSurface}) if (s != null) quiet(s, "release");
++            for (Object q : new Object[]{islandQueue, queue, backQueue}) if (q != null) quiet(q, "destroy");
+             nClose(handle);
+         }
+         log("layer removed");
+@@ -285,7 +331,15 @@ public final class OneiOSDisplay {
+                     specs.getClass().getField(prefix + "Max").setFloat(specs, (float) hz);
+                 }
+             }
+-            Object set = SC.getMethod("setDesiredDisplayModeSpecs", binder, specs.getClass()).invoke(null, token, specs);
++            Object set;
++            try {
++                set = SC.getMethod("setDesiredDisplayModeSpecs", binder, specs.getClass()).invoke(null, token, specs);
++            } catch (NoSuchMethodException android17) {
++                // SuperManzDev/OneiOS 1c1f21c: Android 17 takes a one-element array for this display.
++                Object list = java.lang.reflect.Array.newInstance(specs.getClass(), 1);
++                java.lang.reflect.Array.set(list, 0, specs);
++                set = SC.getMethod("setDesiredDisplayModeSpecs", binder, list.getClass()).invoke(null, token, list);
++            }
+             if (set instanceof Boolean && !((Boolean) set)) throw new IllegalStateException("surfaceflinger refused the mode specs");
+             log("asked surfaceflinger for the native mode (id " + id + ", up to " + hz + " Hz)");
+             return true;

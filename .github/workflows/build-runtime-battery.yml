@@ -3,11 +3,14 @@ on:
   push:
     paths:
       - .github/workflows/build-runtime-battery.yml
+      - patches/s25-plus-runtime.patch
       - patches/s25-family-battery-0.1.56.patch
       - patches/s25-imageset-api-0.1.56.patch
       - patches/s25-memory-0.1.68.patch
       - patches/s25-gpu-sync-0.1.70.patch
       - patches/s25-gestures-0.1.72.patch
+      - patches/s25-custom-display.patch
+      - patches/s25-local-tuning.patch
   workflow_dispatch:
 
 permissions:
@@ -16,17 +19,16 @@ permissions:
 jobs:
   runtime:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 90
     env:
-      VERSION: 0.1.72-s25gesture
-      GH_TOKEN: ${{ github.token }}
+      VERSION: 0.1.74-s25custom
     steps:
       - uses: actions/checkout@v4
       - name: Check out OneiOS source
         run: |
           git clone https://github.com/akshaynexus/OneiOS.git source
           git -C source checkout 7b81012615f2278460ffa3996aa56d6889277095
-          sed -i 's/\r$//' patches/s25-plus-runtime.patch patches/s25-family-battery-0.1.56.patch patches/s25-imageset-api-0.1.56.patch patches/s25-memory-0.1.68.patch patches/s25-gpu-sync-0.1.70.patch patches/s25-gestures-0.1.72.patch
+          sed -i 's/\r$//' patches/s25-plus-runtime.patch patches/s25-family-battery-0.1.56.patch patches/s25-imageset-api-0.1.56.patch patches/s25-memory-0.1.68.patch patches/s25-gpu-sync-0.1.70.patch patches/s25-gestures-0.1.72.patch patches/s25-custom-display.patch patches/s25-local-tuning.patch
           # The battery patch below carries the final complete versions of these two files.
           # Exclude their older copies from the broad runtime patch instead of applying overlapping diffs twice.
           git -C source apply \
@@ -38,7 +40,16 @@ jobs:
           git -C source apply ../patches/s25-memory-0.1.68.patch
           git -C source apply ../patches/s25-gpu-sync-0.1.70.patch
           git -C source apply ../patches/s25-gestures-0.1.72.patch
+          git -C source apply ../patches/s25-custom-display.patch
+          git -C source apply ../patches/s25-local-tuning.patch
           grep -q 'kEdgeBottom=96' source/tools/oneios-tool/crates/oneios-kernel/src/staged/hid.rs
+      - name: Check out the source of the previously bundled kernel
+        uses: actions/checkout@v4
+        with:
+          repository: akshaynexus/OneiOS
+          # Source revision recorded by the 48114cb6e0e7 kernel bundled in 0.1.72.
+          ref: 52064c86eedd2ba6828ffdd2e11067bb4041e04a
+          path: kernel-source
       - name: Set up Android and Rust build tools
         working-directory: source
         run: .github/scripts/setup-build.sh
@@ -47,19 +58,47 @@ jobs:
         run: |
           scripts/setup/get-references.sh virglrenderer
           test -f external/virglrenderer/src/drm/drm2kgsl/drm2kgsl_renderer.c
-      - name: Fetch matching iOS 27.0.1 kernel
-        working-directory: source
-        env:
-          KERNEL_TAG: kernel-xnu-12377.121.6-ios-27.0.1-24A446-48114cb6e0e7
-          KERNEL_ARCHIVE: xnu-12377.121.6-ios-27.0.1-24A446-48114cb6e0e7.tar.zst
-          KERNEL_SHA256: f58377f42e6d4d018b39c1731a50c1c4670f67b2d95dc8b3e81b94aae4ded173
+      - name: Install kernel build dependencies
         run: |
-          mkdir -p out/kernel/current out/kernel/dl
-          gh release download "$KERNEL_TAG" --repo akshaynexus/OneiOS --pattern "$KERNEL_ARCHIVE" --dir out/kernel/dl
-          echo "$KERNEL_SHA256  out/kernel/dl/$KERNEL_ARCHIVE" | sha256sum -c -
-          zstd -dc "out/kernel/dl/$KERNEL_ARCHIVE" | tar -x -C out/kernel/current
-          test -s out/kernel/current/xnu.macho
-          test -s out/kernel/current/xnu.macho.build.json
+          curl --fail --silent --show-error https://apt.llvm.org/llvm-snapshot.gpg.key -o "$RUNNER_TEMP/llvm.gpg"
+          sudo install -m 0644 "$RUNNER_TEMP/llvm.gpg" /usr/share/keyrings/oneios-llvm.asc
+          echo 'deb [signed-by=/usr/share/keyrings/oneios-llvm.asc] https://apt.llvm.org/noble/ llvm-toolchain-noble-23 main' | sudo tee /etc/apt/sources.list.d/oneios-llvm.list
+          sudo apt-get update
+          packages=(clang-23 lld-23 llvm-23 autoconf automake bison flex libblocksruntime-dev libbsd-dev
+                    libncurses-dev libtool libxml2-dev pkg-config tcsh uuid-dev zlib1g-dev)
+          sudo apt-get install -y --no-install-recommends "${packages[@]}"
+          echo /usr/lib/llvm-23/bin >> "$GITHUB_PATH"
+      - name: Build the patched hosted kernel for iOS 27.0.1
+        working-directory: kernel-source
+        run: |
+          git apply ../patches/s25-gestures-0.1.72.patch
+          kernel/fetch.sh Droid-VM-UniXNU
+          swift_lib="$(dirname "$(command -v swiftc)")/../lib/swift"
+          test -f "$swift_lib/dispatch/dispatch.h"
+          test -f "$swift_lib/linux/libdispatch.so"
+          sudo mkdir -p /usr/lib/swift
+          if [ ! -e /usr/lib/swift/dispatch ]; then
+            sudo ln -snf "$swift_lib/dispatch" /usr/lib/swift/dispatch
+            sudo ln -snf "$swift_lib/Block" /usr/lib/swift/Block
+            sudo ln -snf "$swift_lib/linux" /usr/lib/swift/linux
+          fi
+          # Install the upstream shims so the CI build uses Ubuntu's direct build path.
+          kernel/linux/setup-toolchain.sh
+          kernel/linux/unixnu-layout.sh
+          for shim in xcrun plutil codesign; do
+            if [ ! -x "/usr/bin/$shim" ]; then
+              sudo install -m 0755 "out/toolchain/unixnu/usrbin/$shim" "/usr/bin/$shim"
+            fi
+          done
+          HOSTED_OUT=s25gesture ONEIOS_OS_PROFILE=ios-27.0.1-24A446 ONEIOS_CRYPTO=original kernel/build-hosted.sh
+          hid=out/kernel-hosted-s25gesture/unixnu/oneios/ios-27.0.1-24A446/oneios_hosted/tree/build/oneios-hid
+          grep -F 'kEdgeBottom=96*65536/' "$hid/NativeHidInput.cpp"
+          grep -F 'y>65536-kEdgeBottom' "$hid/NativeHidInput.cpp"
+          test -s "$hid/NativeHidInput.o"
+          kdir=out/kernel/current-hosted-s25gesture
+          test -s "$kdir/xnu.macho"
+          jq -e '.releasable and .hosted and .profile == "ios-27.0.1-24A446"' "$kdir/xnu.macho.build.json"
+          echo "KERNEL_DIR=$PWD/$kdir" >> "$GITHUB_ENV"
       - name: Fetch format-2 oneios-tool
         working-directory: source
         env:
@@ -76,6 +115,7 @@ jobs:
         working-directory: source
         env:
           ONEIOS_TOOL_ANDROID: ${{ github.workspace }}/source/out/format2-tool/bin/oneios-tool
+          REQUIRE_KERNEL: 1
         run: runtime/package.sh "$VERSION"
       - name: Verify GPU and package
         working-directory: source
@@ -88,15 +128,18 @@ jobs:
           strings "$d/bin/xnuhost" | grep -q 'compositor waits for unfinished Metal surfaces'
           test -s "$d/kernel/xnu.macho"
           test -s "$d/kernel/xnu.macho.build.json"
-          grep -q '48114cb6e0e7' "$d/kernel/xnu.macho.build.json"
+          cmp "$KERNEL_DIR/xnu.macho" "$d/kernel/xnu.macho"
+          cmp "$KERNEL_DIR/xnu.macho.build.json" "$d/kernel/xnu.macho.build.json"
+          hash=$(jq -er .sha256 "$d/kernel/xnu.macho.build.json")
+          echo "$hash  $d/kernel/xnu.macho" | sha256sum -c -
           (cd out/release && sha256sum -c oneios-runtime-$VERSION-arm64.tar.zst.sha256)
       - uses: actions/upload-artifact@v4
         with:
-          name: oneios-runtime-0.1.72-s25gesture
+          name: oneios-runtime-${{ env.VERSION }}
           path: |
-            source/out/release/oneios-runtime-0.1.72-s25gesture-arm64.tar.zst
-            source/out/release/oneios-runtime-0.1.72-s25gesture-arm64.tar.zst.sha256
-            source/out/release/oneios-runtime-0.1.72-s25gesture.runtime.json
+            source/out/release/oneios-runtime-${{ env.VERSION }}-arm64.tar.zst
+            source/out/release/oneios-runtime-${{ env.VERSION }}-arm64.tar.zst.sha256
+            source/out/release/oneios-runtime-${{ env.VERSION }}.runtime.json
           if-no-files-found: error
           retention-days: 14
 

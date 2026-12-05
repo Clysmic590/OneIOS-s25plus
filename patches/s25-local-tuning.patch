@@ -1,0 +1,180 @@
+diff --git a/runtime/bridges/audio/aaudio_helper.c b/runtime/bridges/audio/aaudio_helper.c
+index cdd20f1..4dc2361 100644
+--- a/runtime/bridges/audio/aaudio_helper.c
++++ b/runtime/bridges/audio/aaudio_helper.c
+@@ -128,6 +128,8 @@ static pthread_cond_t ring_more = PTHREAD_COND_INITIALIZER;   // put_pcm wakes t
+ 
+ struct out_stats {
+   uint64_t in, played, underruns, overflows, dropped, slips_up, slips_down, silence;
++  uint64_t pcm_frames;
++  unsigned pcm_peak;                              // absolute S16 peak received from iOS since the last report
+   unsigned fill_min, fill_max;
+   int margin;                                    // the level less what the next pull takes (frames; averaged once the pulls are known)
+   unsigned target_peak;                          // the highest target since the start (frames; 0: never raised)
+@@ -412,10 +414,12 @@ static void out_report(const char *when)
+   ostat.fill_min = ostat.fill_max = ring_count;
+   ostat.e2e_sum = ostat.e2e_max = ostat.late_sum = 0;      // the end to end is per report
+   ostat.e2e_n = 0;
++  ostat.pcm_frames = 0;
++  ostat.pcm_peak = 0;
+   pthread_mutex_unlock(&ring_lock);
+   int queued = out_dir.stream ? pipeline_frames(&out_dir) : -1;
+   int xruns = out_dir.stream ? AAudioStream_getXRunCount(out_dir.stream) : 0;
+-  char pulled[64], e2e[160];
++  char pulled[64], e2e[160], signal[72];
+   if (continuous) snprintf(pulled, sizeof pulled, "the reader takes frames all the time (%s)", out_path == PATH_MMAP_EXCLUSIVE ? "MMAP exclusive" : "MMAP shared");
+   else if (pull) snprintf(pulled, sizeof pulled, "server pulls %u frames every %.1f ms", pull, period * 1e3);
+   else snprintf(pulled, sizeof pulled, "server pulls not seen");
+@@ -424,14 +428,16 @@ static void out_report(const char *when)
+   if (s.e2e_n) snprintf(e2e, sizeof e2e, "end-to-end %.0f ms (max %.0f; the guest's period late by %.1f ms + the host %.0f ms; iOS is told %s)",
+                         s.e2e_sum / s.e2e_n * 1e3, s.e2e_max * 1e3, s.late_sum / s.e2e_n * 1e3, (s.e2e_sum - s.late_sum) / s.e2e_n * 1e3, told);
+   else snprintf(e2e, sizeof e2e, "end-to-end not measured (no guest period with a timestamp; iOS is told %s)", told);
++  if (s.pcm_frames) snprintf(signal, sizeof signal, "guest PCM peak %u/32768 in %llu frames", s.pcm_peak, (unsigned long long)s.pcm_frames);
++  else snprintf(signal, sizeof signal, "no guest PCM this interval");
+   fprintf(stderr, "oneios-audio: speaker %s: %.1f s, %llu frames in, %llu played, %llu underruns, %llu overflows (%llu frames dropped), "
+           "slips +%llu/-%llu, %llu frames of silence cut, ring %u ms (%u..%u, target %u, peak %u), margin %d ms, %s, AAudio %d ms queued, %d xruns; "
+-          "latency about %d ms; %s\n",
++          "latency about %d ms; %s; %s\n",
+           when, since(&out_dir.started), (unsigned long long)s.in, (unsigned long long)s.played, (unsigned long long)s.underruns,
+           (unsigned long long)s.overflows, (unsigned long long)s.dropped, (unsigned long long)s.slips_up, (unsigned long long)s.slips_down,
+           (unsigned long long)s.silence, FRAMES_MS(fill), FRAMES_MS(s.fill_min), FRAMES_MS(s.fill_max), FRAMES_MS(aim),
+           FRAMES_MS(s.target_peak > aim ? s.target_peak : aim), s.margin * 1000 / (int)RATE, pulled, queued < 0 ? -1 : (int)FRAMES_MS(queued), xruns,
+-          queued < 0 ? -1 : (int)FRAMES_MS((unsigned)queued + fill), e2e);
++          queued < 0 ? -1 : (int)FRAMES_MS((unsigned)queued + fill), e2e, signal);
+ }
+ 
+ // One guest period has come in (ring_lock held): its lateness against the guest's schedule (the earliest arrival
+@@ -851,11 +857,18 @@ static void put_pcm(const int16_t *pcm, unsigned frames)
+     ostat.dropped += ring_count - keep;
+     ring_count = keep;
+   }
++  unsigned peak = ostat.pcm_peak;
+   for (unsigned i = 0; i < frames; i++) {
+     unsigned at = (ring_head + ring_count + i) % RING_FRAMES;
+-    ring[2 * at] = pcm[2 * i];
+-    ring[2 * at + 1] = pcm[2 * i + 1];
++    int left = pcm[2 * i], right = pcm[2 * i + 1];
++    ring[2 * at] = (int16_t)left;
++    ring[2 * at + 1] = (int16_t)right;
++    unsigned mag_left = (unsigned)abs(left), mag_right = (unsigned)abs(right);
++    if (mag_left > peak) peak = mag_left;
++    if (mag_right > peak) peak = mag_right;
+   }
++  ostat.pcm_peak = peak;
++  ostat.pcm_frames += frames;
+   ring_count += frames;
+   if (ring_count > ostat.fill_max) ostat.fill_max = ring_count;
+   pthread_cond_signal(&ring_more);
+diff --git a/runtime/bridges/brightness/brightness.c b/runtime/bridges/brightness/brightness.c
+index ebe3e05..a802984 100644
+--- a/runtime/bridges/brightness/brightness.c
++++ b/runtime/bridges/brightness/brightness.c
+@@ -122,6 +122,7 @@ struct br_bright {
+   uint32_t level;                         // where the fade is now
+   uint64_t started_ms;
+   uint32_t written;                       // the node's value written last
++  unsigned panel_failures;
+   // touch IC (Samsung's sec input class): its power state follows the display's
+   char touch[TOUCH_MAX][200];             // each IC's `enabled` file
+   bool touch_on;                          // the worker's, after open
+@@ -181,7 +182,15 @@ static void panel_write(br_bright *b, uint32_t value)
+   int n = snprintf(text, sizeof text, "%u\n", value);
+   if (value == __atomic_load_n(&b->written, __ATOMIC_RELAXED)) return;
+   if (br_bright_trace) { char plain[16]; snprintf(plain, sizeof plain, "%u", value); br_bright_trace("panel", plain); }
+-  if (pwrite(b->fd, text, (size_t)n, 0) == n) __atomic_store_n(&b->written, value, __ATOMIC_RELAXED);
++  ssize_t count = pwrite(b->fd, text, (size_t)n, 0);
++  if (count == n) {
++    __atomic_store_n(&b->written, value, __ATOMIC_RELAXED);
++    b->panel_failures = 0;
++  } else {
++    int error = count < 0 ? errno : EIO;
++    if ((b->panel_failures++ % 64) == 0)
++      br_log(0, "brightness: panel write %s <- %u: %s", b->info.node, value, strerror(error));
++  }
+ }
+ 
+ // The touch ICs: every <dir>/tsp*/enabled whose input/name is sec_touchscreen. Not the pen (sec_e-pen), not the
+@@ -479,6 +488,15 @@ void br_bright_set(br_bright *b, uint32_t level, bool linear, uint32_t fade_ms)
+   if (level > BR_BRIGHT_FULL) level = BR_BRIGHT_FULL;
+   if (fade_ms > 10000) fade_ms = 10000;
+   pthread_mutex_lock(&b->lock);
++  if (!b->display_on) {
++    // The framebuffer owns display power. Keep a level received while locking for the wake.
++    if (level) {
++      b->lit_level = level;
++      b->lit_linear = linear;
++    }
++    pthread_mutex_unlock(&b->lock);
++    return;
++  }
+   b->from = b->level;
+   b->target = level;
+   b->linear = linear;
+@@ -505,7 +523,7 @@ void br_bright_display(br_bright *b, bool on, const char *why)
+     }
+   } else if (on) {
+     // On (and every repeat of it): the level from before the off, then the IC woken, whatever it was believed to be.
+-    if (!was && b->info.panel && b->target == 0 && b->lit_level) {
++    if (!was && b->info.panel && b->lit_level) {
+       b->from = b->level; b->target = b->lit_level; b->linear = b->lit_linear; b->fade_ms = 0; b->started_ms = now_ms(); b->pending = true;
+     }
+     b->touch_request = TOUCH_WAKE;
+diff --git a/userland/metal/build.sh b/userland/metal/build.sh
+index 3854bea..e0b80c3 100755
+--- a/userland/metal/build.sh
++++ b/userland/metal/build.sh
+@@ -3,6 +3,7 @@
+ #
+ #   scripts/bg.sh metal userland/metal/build.sh            everything (about 25 minutes the first time)
+ #   userland/metal/build.sh stage|turnip|plugin|finish|addon   one step
++#   ONEIOS_METAL_CLIENT_BLOCK_MIB=32 userland/metal/build.sh   experimental smaller client pools
+ #
+ # What is built (docs/gpu.md section 7, docs/userland.md 7.1):
+ #   libvulkan_freedreno.dylib   Mesa's Turnip (external/mesa-droidvm cecc0e9 + Droid-VM-UniXNU patches/mesa, the list of
+@@ -32,6 +33,11 @@
+ # macOS: brew install ninja glslang shaderc spirv-tools bison llvm (LLVM's tools are found in `brew --prefix llvm`/bin,
+ # Homebrew's bison is put before /usr/bin's 2.3); uv pip install --python "$(command -v python3)" meson mako pyyaml.
+ set -euo pipefail
++export ONEIOS_METAL_CLIENT_BLOCK_MIB=${ONEIOS_METAL_CLIENT_BLOCK_MIB:-}
++case "$ONEIOS_METAL_CLIENT_BLOCK_MIB" in
++  ''|32) ;;
++  *) echo "metal: ONEIOS_METAL_CLIENT_BLOCK_MIB must be empty or 32" >&2; exit 2 ;;
++esac
+ ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+ HERE=$ROOT/userland/metal
+ . "$ROOT/scripts/ios/env.sh"
+@@ -92,7 +98,7 @@ EOF
+   local knows=0
+   echo 'int x;' | "$IOS_DIR/ios-clang" -Werror -Wno-error=unused-but-set-global -x c -c - -o /dev/null 2>/dev/null && knows=1
+   python3 - "$R" "$HOOKS" "$JOBS" "$knows" <<'EOF'
+-import json, re, sys
++import json, os, re, sys
+ from pathlib import Path
+ root, hooks, jobs, knows = Path(sys.argv[1]), json.load(open(sys.argv[2])), sys.argv[3], sys.argv[4] == '1'
+ 
+@@ -133,6 +139,17 @@ frontend.write_text(text[:text.index(begin)] + text[text.index(end):])
+ print("metal: staged NativeBridgeMetalFrontend.mm: its supportsFamily: caller block removed; build-adreno-metal-plugin.py inserts the base's (RenderBox, WebGPU, ANGLE)")
+ # The plug-in's shared cache addresses: upstream's are the iPad17,3 24A446 cache's.
+ plugin = root / 'drivers/AdrenoMetal/NativeAdrenoMetalPlugin.mm'
++block_mib = os.environ['ONEIOS_METAL_CLIENT_BLOCK_MIB']
++if block_mib:
++    # https://github.com/superboyyy/hakios-arm64e-dada/tree/main/gpu2 used smaller
++    # pools for app clients. Smaller render-server blocks caused hangs in Droid-VM.
++    edit('drivers/AdrenoMetal/NativeAdrenoMetalPlugin.mm', [
++        ('    boundPooledBlocks();\n    boundClientBoCache();',
++         '    boundPooledBlocks();\n'
++         f'    setenv("METAL2VULKAN_BLOCK_MIB", "{block_mib}", 0);\n'
++         '    boundClientBoCache();',
++         'use smaller pooled blocks for Metal clients, with the existing override taking precedence'),
++    ])
+ text = plugin.read_text()
+ anchor, branch = hooks['anchor'], hooks['branch']
+ for item in [anchor] + hooks['replace']:
+@@ -202,6 +219,7 @@ json.dump({
+     'sdk': {'path': env['IOS_SDK'], 'version': env['IOS_SDK_VERSION']},
+     'stubs': json.load(open(tbd)) if os.path.exists(tbd) else None,
+     'deployment_target': env['IOS_MIN'], 'clang': subprocess.run([env['IOS_CLANG'], '--version'], capture_output=True, text=True).stdout.splitlines()[0],
++    'client_pooled_block_mib': int(env['ONEIOS_METAL_CLIENT_BLOCK_MIB']) if env['ONEIOS_METAL_CLIENT_BLOCK_MIB'] else None,
+     'ld64': env['IOS_LD_VERSION'] or None,
+     'linker': (subprocess.run([env['IOS_LD'], '-v'], capture_output=True, text=True).stderr.splitlines() or [''])[0].strip(),
+     'rustc': subprocess.run(['rustc', '+1.98.0', '--version'], capture_output=True, text=True).stdout.strip(),
