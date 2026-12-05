@@ -82,17 +82,16 @@ index 8bfdb93..e12d88e 100644
 +    if (s25 && !getenv("ONEIOS_AUDIO_LINGER_S") && !setenv("ONEIOS_AUDIO_LINGER_S", "3", 0))
 +      fprintf(stderr, "xnuhost: Galaxy S25 speaker closes after 3 s of silence (%s)\n", model);
 +    if (plus) {
-+      // Keep this safety boundary in xnuhost, not only in the APK's wrapper: an older OneOS 0.5.95 wrapper let the
-+      // image's 90% default through, prefaulted and locked 7168 MiB, left Android 1136 MiB while iOS still had 3803
-+      // MiB free, and Android killed xnuhost. The old wrapper values and a larger request become 60%: 6656 MiB /
-+      // 6.5 GiB after the 256 MiB sizing step on this 11113 MiB host. The fit bound still protects Android's way back.
++      // Keep Android headroom for the GPU driver, compositor and thermal services. The older 6.5 GiB profile
++      // pushed this device into host swap and made the SoC heat up, after which frame pacing collapsed. About 6.2 GiB
++      // keeps more guest headroom than 6 GiB while preserving a useful Android safety margin.
 +      if (c->ram_bytes == 0 && (c->ram_percent < 0 || c->ram_percent == 45 || c->ram_percent == 48 ||
-+                                c->ram_percent == 56 || c->ram_percent > 60))
-+        c->ram_percent = 60;
++                                c->ram_percent == 56 || c->ram_percent == 60 || c->ram_percent > 58))
++        c->ram_percent = 58;
 +      // The boot reached 363 MiB of live GPU blobs. Reserve 512 MiB and unlock before LMKD must kill xnuhost.
 +      if (c->ram_gpu_reserve < 0) c->ram_gpu_reserve = 512ll << 20;
 +      if (c->ram_unlock_below < (1024ll << 20)) c->ram_unlock_below = 1024ll << 20;
-+      fprintf(stderr, "xnuhost: S25+ memory safety: automatic RAM at most 60%% (6.5 GiB here), GPU reserve 512 MiB, unlock valve 1024 MiB\n");
++      fprintf(stderr, "xnuhost: S25+ thermal profile: automatic RAM at most 58%% (about 6.2 GiB here), GPU reserve 512 MiB, unlock valve 1024 MiB\n");
 +      // The S25+ exclusive stream stopped accepting frames while iOS was still producing them.
 +      if (!getenv("ONEIOS_AUDIO_MMAP") && !setenv("ONEIOS_AUDIO_MMAP", "off", 0))
 +        fprintf(stderr, "xnuhost: S25+ speaker uses the Android mixer by default\n");
