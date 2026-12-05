@@ -73,6 +73,10 @@ jobs:
         run: |
           git apply ../patches/s25-gestures-0.1.72.patch
           kernel/fetch.sh Droid-VM-UniXNU
+          # The board archives also use reference sources outside kernel/fetch.sh's table.
+          kernel_refs=(NativeHidInput NativeMobileDisplay NativeAdreno NativeMetal AdrenoPM4 ArmSmmu4K)
+          scripts/setup/get-references.sh "${kernel_refs[@]}"
+          test -s external/NativeHidInput/NativeHidInput.cpp
           swift_lib=""
           if command -v swiftc >/dev/null; then
             swift_lib="$(swiftc -print-target-info | jq -r '.paths.runtimeResourcePath // empty')"
