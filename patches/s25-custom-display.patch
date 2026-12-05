@@ -79,21 +79,26 @@ index 8d189c5..8a731d7 100644
 +                int ix = (panel[0] - iw) / 2;
 +                int iy = Math.max(1, Math.round(panel[1] * 0.0085f));
 +                island = layer("OneiOS compact island");
-+                islandQueue = queue("OneiOS compact island", island, iw, ih, RGBX_8888);
++                // RGBA + a translucent layer prevents Android 17 from showing the
++                // queue's full rectangle as a black bar around the capsule.
++                islandQueue = queue("OneiOS compact island", island, iw, ih, 1); // RGBA_8888
 +                islandSurface = islandQueue.getClass().getMethod("createSurface").invoke(islandQueue);
 +                tx(transaction, "setPosition", new Class<?>[]{SC, float.class, float.class}, island, (float) ix, (float) iy);
-+                tx(transaction, "setOpaque", new Class<?>[]{SC, boolean.class}, island, true);
++                tx(transaction, "setOpaque", new Class<?>[]{SC, boolean.class}, island, false);
 +                place(transaction, island, TOP);
 +                tx(transaction, "apply", new Class<?>[]{});
 +                Class<?> rect = Class.forName("android.graphics.Rect");
 +                Class<?> rectf = Class.forName("android.graphics.RectF");
 +                Class<?> paintClass = Class.forName("android.graphics.Paint");
 +                Object canvas = islandSurface.getClass().getMethod("lockCanvas", rect).invoke(islandSurface, (Object) null);
++                Class<?> canvasType = Class.forName("android.graphics.Canvas");
++                Class<?> modeType = Class.forName("android.graphics.PorterDuff$Mode");
++                canvasType.getMethod("drawColor", int.class, modeType).invoke(canvas, 0, modeType.getField("CLEAR").get(null));
 +                Object bounds = rectf.getConstructor(float.class, float.class, float.class, float.class)
 +                    .newInstance(0f, 0f, (float) iw, (float) ih);
 +                Object paint = paintClass.getConstructor().newInstance();
 +                paintClass.getMethod("setColor", int.class).invoke(paint, 0xff000000);
-+                canvas.getClass().getMethod("drawRoundRect", rectf, float.class, float.class, paintClass)
++                canvasType.getMethod("drawRoundRect", rectf, float.class, float.class, paintClass)
 +                    .invoke(canvas, bounds, ih / 2f, ih / 2f, paint);
 +                islandSurface.getClass().getMethod("unlockCanvasAndPost", Class.forName("android.graphics.Canvas")).invoke(islandSurface, canvas);
 +                log("compact island " + iw + "x" + ih + " at " + ix + "," + iy + " (static, S25 camera mask)");
