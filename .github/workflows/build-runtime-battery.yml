@@ -77,7 +77,7 @@ jobs:
           if command -v swiftc >/dev/null; then
             swift_lib="$(swiftc -print-target-info | jq -r '.paths.runtimeResourcePath // empty')"
           fi
-          if [ ! -f "$swift_lib/dispatch/dispatch.h" ] || [ ! -f "$swift_lib/linux/libdispatch.so" ] || [ ! -d "$swift_lib/Block" ]; then
+          if [ ! -f "$swift_lib/dispatch/dispatch.h" ] || [ ! -f "$swift_lib/linux/libdispatch.so" ] || [ ! -d "$swift_lib/Block" ] || [ ! -f "$swift_lib/os/generic_unix_base.h" ]; then
             swift_dist=swift-6.2.3-RELEASE-ubuntu24.04
             swift_archive="$RUNNER_TEMP/$swift_dist.tar.gz"
             curl --fail --location --retry 3 "https://download.swift.org/swift-6.2.3-release/ubuntu2404/$swift_dist/$swift_dist.tar.gz" -o "$swift_archive"
@@ -87,12 +87,14 @@ jobs:
           test -f "$swift_lib/dispatch/dispatch.h"
           test -f "$swift_lib/linux/libdispatch.so"
           test -d "$swift_lib/Block"
+          test -f "$swift_lib/os/generic_unix_base.h"
           sudo mkdir -p /usr/lib/swift
-          if [ ! -e /usr/lib/swift/dispatch ]; then
-            sudo ln -snf "$swift_lib/dispatch" /usr/lib/swift/dispatch
-            sudo ln -snf "$swift_lib/Block" /usr/lib/swift/Block
-            sudo ln -snf "$swift_lib/linux" /usr/lib/swift/linux
-          fi
+          for component in dispatch Block linux os; do
+            if [ ! -e "/usr/lib/swift/$component" ]; then
+              sudo ln -sn "$swift_lib/$component" "/usr/lib/swift/$component"
+            fi
+          done
+          export CPPFLAGS="${CPPFLAGS:-} -I$swift_lib -I$swift_lib/Block"
           # Install the upstream shims so the CI build uses Ubuntu's direct build path.
           kernel/linux/setup-toolchain.sh
           kernel/linux/unixnu-layout.sh
