@@ -142,37 +142,20 @@ class OneiosActivity : EdgeToEdgeActivity() {
             }
         }
 
-        // The state of the iOS files on this phone, as a system page's check tiles.
+        // The iOS files on this phone, in the same grouped-row structure as Settings.
         val checks = PrebootCards.section(column, getString(R.string.oneios_state_title))
-        checks.setPadding(dp(10), dp(10), dp(10), dp(10))
-        Cards.tileGrid(
-            checks,
-            listOf(
-                Cards.Tile(Icons.drawable.ic_oui_download, getString(R.string.oneios_runtime), tileValue(st?.runtime?.version, flow.runtime, st?.runtime?.placeholder == true), level(flow.runtime)),
-                Cards.Tile(Icons.drawable.ic_oui_file_type_zip, getString(R.string.oneios_image), tileValue(st?.image?.let { "iOS ${it.version}" }, flow.image, false), level(flow.image)),
-                Cards.Tile(
-                    Icons.drawable.ic_oui_folder_outline, getString(R.string.oneios_data),
-                    getString(if (st == null) R.string.environment_unknown else if (OneiosFlow.dataNew(st)) R.string.oneios_data_new else R.string.oneios_data_kept),
-                    if (st == null) Level.INFO else Level.OK,
-                ),
-                Cards.Tile(
-                    Icons.drawable.ic_oui_security_outline, getString(R.string.oneios_last_check),
-                    getString(
-                        when (flow.mark(OneiosFlow.Step.READY)) {
-                            OneiosFlow.Mark.DONE -> R.string.oneios_last_check_passed
-                            OneiosFlow.Mark.FAILED -> R.string.oneios_last_check_refused
-                            OneiosFlow.Mark.RUNNING -> R.string.oneios_checking
-                            else -> R.string.oneios_last_check_not_yet
-                        },
-                    ),
-                    when (flow.mark(OneiosFlow.Step.READY)) {
-                        OneiosFlow.Mark.DONE -> Level.OK
-                        OneiosFlow.Mark.FAILED -> Level.BLOCK
-                        else -> Level.INFO
-                    },
-                ),
-            ),
-        )
+        PrebootCards.row(checks, getString(R.string.oneios_runtime), tileValue(st?.runtime?.version, flow.runtime, st?.runtime?.placeholder == true), icon = Icons.drawable.ic_oui_download)
+        PrebootCards.row(checks, getString(R.string.oneios_image), tileValue(st?.image?.let { "iOS ${it.version}" }, flow.image, false), icon = Icons.drawable.ic_oui_file_type_zip)
+        PrebootCards.row(checks, getString(R.string.oneios_data),
+            getString(if (st == null) R.string.environment_unknown else if (OneiosFlow.dataNew(st)) R.string.oneios_data_new else R.string.oneios_data_kept),
+            icon = Icons.drawable.ic_oui_folder_outline)
+        PrebootCards.row(checks, getString(R.string.oneios_last_check),
+            getString(when (flow.mark(OneiosFlow.Step.READY)) {
+                OneiosFlow.Mark.DONE -> R.string.oneios_last_check_passed
+                OneiosFlow.Mark.FAILED -> R.string.oneios_last_check_refused
+                OneiosFlow.Mark.RUNNING -> R.string.oneios_checking
+                else -> R.string.oneios_last_check_not_yet
+            }), icon = Icons.drawable.ic_oui_security_outline)
 
         // What to do now, or what stops the switch, in plain words (a system page's "what stops the switch").
         val problem = flow.problem

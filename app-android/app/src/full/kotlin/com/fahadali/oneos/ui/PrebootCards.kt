@@ -4,6 +4,9 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.ImageView
+import android.content.res.ColorStateList
+import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.graphics.Typeface
 import com.fahadali.oneos.BuildConfig
@@ -26,10 +29,8 @@ internal object PrebootCards {
             })
             return LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
-                background = GradientDrawable().apply {
-                    setColor(ctx.getColor(R.color.preboot_card))
-                    cornerRadius = dp(parent, 18).toFloat()
-                }
+                background = ctx.getDrawable(R.drawable.oneos_card_bg)
+                clipToOutline = true
                 parent.addView(this, LinearLayout.LayoutParams(-1, -2).apply {
                     if (title == null && gap) topMargin = dp(parent, 18)
                 })
@@ -55,7 +56,7 @@ internal object PrebootCards {
         }
     }
     fun row(card: LinearLayout, title: CharSequence, summary: CharSequence? = null, chevron: Boolean = false,
-        enabled: Boolean = true, onClick: ((View) -> Unit)? = null): View {
+        enabled: Boolean = true, icon: Int = 0, onClick: ((View) -> Unit)? = null): View {
         if (BuildConfig.APPLICATION_ID.endsWith(".oneios")) {
             val ctx = card.context
             val row = LinearLayout(ctx).apply {
@@ -69,6 +70,16 @@ internal object PrebootCards {
                 if (isClickable) setOnClickListener { onClick?.invoke(this) }
             }
             val texts = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+            if (icon != 0) row.addView(ImageView(ctx).apply {
+                setImageResource(icon)
+                imageTintList = ColorStateList.valueOf(Color.WHITE)
+                background = GradientDrawable().apply {
+                    setColor(0xFF007AFF.toInt())
+                    cornerRadius = dp(row, 8).toFloat()
+                }
+                setPadding(dp(this, 7), dp(this, 7), dp(this, 7), dp(this, 7))
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }, LinearLayout.LayoutParams(dp(row, 32), dp(row, 32)).apply { marginEnd = dp(row, 12) })
             texts.addView(TextView(ctx).apply {
                 text = title
                 textSize = 17f

@@ -7,8 +7,7 @@
     android:layout_height="match_parent"
     android:background="@drawable/oneios_manager_backdrop">
 
-    <!-- A zero-size compatibility anchor for the shared activity. The OneiOS
-         home uses its own large title instead of OneUI's toolbar chrome. -->
+    <!-- A compatibility anchor for the shared activity. -->
     <androidx.appcompat.widget.Toolbar
         android:id="@+id/environment_toolbar"
         android:layout_width="0dp"
@@ -25,59 +24,25 @@
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
                     android:paddingHorizontal="18dp"
-                    android:paddingTop="12dp"
+                    android:paddingTop="22dp"
                     android:paddingBottom="20dp">
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:gravity="center"
-                        android:paddingVertical="11dp"
+                        android:gravity="start"
+                        android:paddingStart="4dp"
+                        android:paddingTop="16dp"
+                        android:paddingBottom="8dp"
                         android:text="@string/oneios_manager_heading"
                         android:textColor="?android:attr/textColorPrimary"
-                        android:textSize="17sp"
-                        android:fontFamily="sans-serif-medium" />
-                    <FrameLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="188dp"
-                        android:layout_marginTop="16dp"
-                        android:background="@drawable/oneios_preview_wallpaper"
-                        android:clipToOutline="true">
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_gravity="bottom"
-                            android:layout_margin="14dp"
-                            android:background="@drawable/oneios_glass_plate"
-                            android:gravity="center_vertical"
-                            android:orientation="horizontal"
-                            android:padding="14dp">
-                            <com.fahadali.oneos.ui.OsArtworkView
-                                android:id="@+id/environment_artwork"
-                                android:layout_width="58dp"
-                                android:layout_height="58dp"
-                                android:contentDescription="@string/oneios_manager_heading" />
-                            <LinearLayout
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_marginStart="14dp"
-                                android:layout_weight="1"
-                                android:orientation="vertical">
-                                <TextView
-                                    android:layout_width="match_parent"
-                                    android:layout_height="wrap_content"
-                                    android:text="iOS 27"
-                                    android:textColor="#FF152036"
-                                    android:textSize="26sp"
-                                    android:textStyle="bold" />
-                                <TextView
-                                    android:layout_width="match_parent"
-                                    android:layout_height="wrap_content"
-                                    android:text="OneiOS"
-                                    android:textColor="#B9152036"
-                                    android:textSize="14sp" />
-                            </LinearLayout>
-                        </LinearLayout>
-                    </FrameLayout>
+                        android:textSize="34sp"
+                        android:textStyle="bold" />
+                    <com.fahadali.oneos.ui.OsArtworkView
+                        android:id="@+id/environment_artwork"
+                        android:layout_width="1dp"
+                        android:layout_height="1dp"
+                        android:alpha="0"
+                        android:importantForAccessibility="no" />
                     <androidx.appcompat.widget.AppCompatTextView
                         android:id="@+id/environment_title"
                         style="@style/OneOS.Setup.Title"

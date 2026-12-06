@@ -4,13 +4,11 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_gravity="bottom"
-    android:paddingHorizontal="22dp"
+    android:paddingHorizontal="18dp"
     android:paddingVertical="12dp">
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@drawable/oneios_glass_plate"
-        android:padding="5dp"
         android:elevation="12dp">
         <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/environment_boot"
