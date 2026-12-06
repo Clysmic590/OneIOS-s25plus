@@ -73,6 +73,7 @@ internal object EditionHome {
 
     fun redirect(a: MainActivity): android.content.Intent? {
         if (a.intent.getBooleanExtra("system_detail", false)) return null
+        if (BuildConfig.APPLICATION_ID.endsWith(".oneios")) return Intent(a, OneiosActivity::class.java)
         // The app opens on the system carousel (pull request #3's redesign). Only One UI's settings to
         // restore open the status Home, whose hero has the Restore button. 0.4.43 also opened it after a
         // session until Welcome back was seen, but Welcome back is marked seen only when it is the hero:

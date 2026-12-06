@@ -10,6 +10,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import com.fahadali.oneos.R
+import com.fahadali.oneos.BuildConfig
 import com.fahadali.oneos.core.device.FactProbe
 import com.fahadali.oneos.core.model.RootKind
 import com.fahadali.oneos.core.model.RootRules
@@ -40,7 +41,8 @@ class OnboardingActivity : EdgeToEdgeActivity() {
             if (page < 2) { page++; render(animate = true) }
             else {
                 BeforeYouStart.acknowledge(this)
-                startActivity(Intent(this, LauncherActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+                val destination = if (BuildConfig.APPLICATION_ID.endsWith(".oneios")) OneiosActivity::class.java else LauncherActivity::class.java
+                startActivity(Intent(this, destination).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
                 finish()
             }
         }

@@ -5,6 +5,7 @@
 <resources>
     <string name="oneios_manager_heading">OneiOS</string>
     <string name="app_name">OneiOS</string>
+    <string name="onboarding_welcome">Welcome to OneiOS</string>
     <string name="home_subtitle">iOS-style system next to One UI</string>
     <string name="home_about_title">About OneiOS</string>
     <string name="findings_share_subject">OneiOS findings</string>
