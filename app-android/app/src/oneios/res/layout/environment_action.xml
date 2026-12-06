@@ -4,16 +4,18 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_gravity="bottom"
-    android:paddingHorizontal="18dp"
-    android:paddingVertical="10dp">
+    android:paddingHorizontal="22dp"
+    android:paddingVertical="12dp">
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:background="@drawable/oneios_glass_plate"
+        android:padding="5dp"
         android:elevation="12dp">
         <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/environment_boot"
             android:layout_width="match_parent"
-            android:layout_height="54dp"
+            android:layout_height="52dp"
             android:background="@drawable/oneios_action_glass"
             android:fontFamily="sans-serif-medium"
             android:textAllCaps="false"
