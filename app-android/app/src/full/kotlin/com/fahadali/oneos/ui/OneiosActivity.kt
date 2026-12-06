@@ -60,7 +60,7 @@ class OneiosActivity : EdgeToEdgeActivity() {
                 fillHorizontalPadding = false
             }
             nativeToolbar.findViewById<View>(dev.oneuiproject.oneui.design.R.id.tbl_bottom_corners).visibility = View.GONE
-            nativeToolbar.setTitle(getString(if (oneiosManager) R.string.app_name else R.string.oneios_title))
+            nativeToolbar.setTitle(if (oneiosManager) "" else getString(R.string.oneios_title))
             if (oneiosManager) nativeToolbar.showNavigationButtonAsBack = false
         } else findViewById<View>(R.id.environment_window).setOnApplyWindowInsetsListener { root, insets ->
             val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())

@@ -6,7 +6,7 @@
     android:id="@+id/environment_window"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/preboot_page">
+    android:background="@drawable/oneios_manager_backdrop">
 
     <dev.oneuiproject.oneui.layout.ToolbarLayout
         android:id="@+id/environment_toolbar_layout"
@@ -31,6 +31,15 @@
                     android:paddingHorizontal="16dp"
                     android:paddingTop="22dp"
                     android:paddingBottom="20dp">
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:paddingStart="6dp"
+                        android:paddingBottom="16dp"
+                        android:text="@string/oneios_manager_heading"
+                        android:textColor="?android:attr/textColorPrimary"
+                        android:textSize="35sp"
+                        android:textStyle="bold" />
                     <include layout="@layout/environment_artwork"
                         android:layout_width="match_parent"
                         android:layout_height="280dp" />

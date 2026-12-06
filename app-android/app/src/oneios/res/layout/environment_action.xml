@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/environment_footer"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_gravity="bottom"
+    android:paddingHorizontal="18dp"
+    android:paddingVertical="10dp">
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@drawable/oneios_action_glass"
+        android:padding="7dp"
+        android:elevation="12dp">
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/environment_boot"
+            android:layout_width="match_parent"
+            android:layout_height="54dp"
+            android:background="@drawable/oneos_button_primary_bg"
+            android:backgroundTint="@color/preboot_primary"
+            android:fontFamily="sans-serif-medium"
+            android:textAllCaps="false"
+            android:textColor="@android:color/white"
+            android:textSize="17sp" />
+        <com.fahadali.oneos.ui.LoadingSpinner
+            android:id="@+id/environment_action_spinner"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:layout_gravity="center"
+            android:indeterminate="true"
+            android:indeterminateTint="@android:color/white"
+            android:importantForAccessibility="no"
+            android:visibility="gone" />
+    </FrameLayout>
+</FrameLayout>
