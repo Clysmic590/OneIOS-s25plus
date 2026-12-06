@@ -31,6 +31,7 @@ jobs:
       - name: Build both installable app variants
         working-directory: app-android
         run: |
+          chmod +x ./gradlew
           set -o pipefail
           ./gradlew --no-daemon --stacktrace --console=plain --max-workers=3 :app:assembleFullDebug :app:assembleFullOneios 2>&1 | tee ../gradle-build.log
       - name: Upload Gradle diagnostics
