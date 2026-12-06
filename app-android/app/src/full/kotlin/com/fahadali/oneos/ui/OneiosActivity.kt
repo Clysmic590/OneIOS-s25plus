@@ -1,8 +1,10 @@
 package com.fahadali.oneos.ui
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
@@ -99,6 +101,38 @@ class OneiosActivity : EdgeToEdgeActivity() {
         }
         findViewById<OsArtworkView>(R.id.environment_artwork).bindArtwork(R.drawable.os_oneios)
         findViewById<TextView>(R.id.environment_title).text = getString(R.string.oneios_title)
+        if (oneiosManager) bindAppearance()
+    }
+
+    private fun bindAppearance() {
+        val dark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        val track = findViewById<View>(R.id.oneios_appearance_control)
+        track.background = GradientDrawable().apply {
+            setColor(Color.parseColor(if (dark) "#BB26272C" else "#DDE5E7EF"))
+            cornerRadius = dp(15).toFloat()
+            setStroke(dp(1), Color.parseColor(if (dark) "#445E6069" else "#99FFFFFF"))
+        }
+        val chosen = OneiosAppearance.selected(this)
+        listOf(
+            R.id.oneios_mode_light to OneiosAppearance.LIGHT,
+            R.id.oneios_mode_dark to OneiosAppearance.DARK,
+            R.id.oneios_mode_auto to OneiosAppearance.AUTO,
+        ).forEach { (id, mode) ->
+            findViewById<TextView>(id).apply {
+                isSelected = chosen == mode
+                background = if (isSelected) GradientDrawable().apply {
+                    setColor(Color.parseColor(if (dark) "#FF505158" else "#FFFFFFFF"))
+                    cornerRadius = dp(12).toFloat()
+                } else null
+                elevation = if (isSelected) dp(2).toFloat() else 0f
+                setTextColor(Color.parseColor(if (dark) {
+                    if (isSelected) "#FFFFFFFF" else "#FFB7B7BD"
+                } else {
+                    if (isSelected) "#FF111318" else "#FF656870"
+                }))
+                setOnClickListener { if (chosen != mode) OneiosAppearance.choose(this@OneiosActivity, mode) }
+            }
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

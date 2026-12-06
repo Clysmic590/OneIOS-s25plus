@@ -46,6 +46,45 @@
                         android:textColor="?android:attr/textColorPrimary"
                         android:textSize="34sp"
                         android:textStyle="bold" />
+                    <LinearLayout
+                        android:id="@id/oneios_appearance_control"
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:layout_marginTop="16dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:padding="4dp">
+                        <TextView
+                            android:id="@id/oneios_mode_light"
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_weight="1"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:gravity="center"
+                            android:text="Light"
+                            android:textSize="15sp" />
+                        <TextView
+                            android:id="@id/oneios_mode_dark"
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_weight="1"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:gravity="center"
+                            android:text="Dark"
+                            android:textSize="15sp" />
+                        <TextView
+                            android:id="@id/oneios_mode_auto"
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_weight="1"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:gravity="center"
+                            android:text="Automatic"
+                            android:textSize="15sp" />
+                    </LinearLayout>
                     <com.fahadali.oneos.ui.OsArtworkView
                         android:id="@+id/environment_artwork"
                         android:layout_width="1dp"
@@ -62,7 +101,7 @@
                         android:id="@+id/environment_cards"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
+                        android:layout_marginTop="10dp"
                         android:orientation="vertical" />
                 </LinearLayout>
             </androidx.core.widget.NestedScrollView>
