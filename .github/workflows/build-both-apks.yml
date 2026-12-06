@@ -28,6 +28,12 @@ jobs:
           sdkmanager=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | tail -n 1)
           yes | "$sdkmanager" --licenses > /dev/null || true
           "$sdkmanager" "platforms;android-37.0" "build-tools;37.0.0"
+      - name: Build and stage guest manager
+        run: |
+          sed -i 's/\r$//' ./scripts/build-guest-manager.sh ./app-android/gradlew
+          chmod +x ./scripts/build-guest-manager.sh ./app-android/gradlew
+          export JAVA_HOME="${JAVA_HOME_21_X64:-$JAVA_HOME}"
+          bash ./scripts/build-guest-manager.sh --debug
       - name: Build both installable app variants
         working-directory: app-android
         run: |
