@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- iOS-style accent overlay; layout and switching behavior remain shared with
+     OneOS, while this installable edition uses Apple's familiar system blue. -->
+<resources>
+    <color name="ic_launcher_background">#0A84FF</color>
+    <color name="oneos_blue">#0A84FF</color>
+    <color name="oneos_blue_on_black">#7DB7FF</color>
+    <color name="oneos_primary">#0A84FF</color>
+    <color name="oneos_primary_text">#0A84FF</color>
+    <color name="oneos_purple">#5856D6</color>
+    <color name="oneos_purple_text">#5856D6</color>
+</resources>

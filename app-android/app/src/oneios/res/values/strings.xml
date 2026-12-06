@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Branding overlay for the installable OneiOS edition. The package ID is
+     com.fahadali.oneos.oneios, so its preferences, root grant and files are
+     independent from the normal OneOS app. -->
+<resources>
+    <string name="app_name">OneiOS</string>
+    <string name="home_subtitle">iOS-style system next to One UI</string>
+    <string name="home_about_title">About OneiOS</string>
+    <string name="findings_share_subject">OneiOS findings</string>
+</resources>

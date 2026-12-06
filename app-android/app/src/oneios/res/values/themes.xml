@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Keep the existing One UI widgets for compatibility, but apply the
+         iOS-style full-screen surfaces and system-bar treatment in this app. -->
+    <style name="Theme.OneOS" parent="OneUITheme">
+        <item name="android:windowBackground">@color/oneios_page_background</item>
+        <item name="android:navigationBarColor">@color/oneios_page_background</item>
+        <item name="android:statusBarColor">@color/oneios_page_background</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="colorPrimary">@color/oneos_primary</item>
+        <item name="colorPrimaryDark">@color/oneos_primary_text</item>
+        <item name="colorControlActivated">@color/oneos_primary_text</item>
+        <item name="dialogTheme">@style/ThemeOverlay.OneOS.Dialog</item>
+        <item name="alertDialogTheme">@style/ThemeOverlay.OneOS.Dialog.Alert</item>
+    </style>
+
+    <style name="ThemeOverlay.OneOS.Dialog" parent="ThemeOverlay.AppCompat.Light.Dialog">
+        <item name="colorPrimary">@color/oneos_primary</item>
+        <item name="colorControlActivated">@color/oneos_primary_text</item>
+    </style>
+
+    <style name="ThemeOverlay.OneOS.Dialog.Alert" parent="ThemeOverlay.AppCompat.Light.Dialog.Alert">
+        <item name="colorPrimary">@color/oneos_primary</item>
+        <item name="colorControlActivated">@color/oneos_primary_text</item>
+    </style>
+</resources>
