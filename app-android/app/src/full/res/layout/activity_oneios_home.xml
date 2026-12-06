@@ -31,22 +31,6 @@
                     android:paddingHorizontal="16dp"
                     android:paddingTop="22dp"
                     android:paddingBottom="20dp">
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:paddingStart="8dp"
-                        android:text="@string/oneios_manager_heading"
-                        android:textColor="?android:attr/textColorPrimary"
-                        android:textSize="35sp"
-                        android:textStyle="bold" />
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:paddingStart="8dp"
-                        android:paddingBottom="18dp"
-                        android:text="@string/oneios_manager_subtitle"
-                        android:textColor="@color/preboot_secondary"
-                        android:textSize="15sp" />
                     <include layout="@layout/environment_artwork"
                         android:layout_width="match_parent"
                         android:layout_height="280dp" />

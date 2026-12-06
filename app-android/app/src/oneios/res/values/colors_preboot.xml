@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="preboot_page">#F2F2F7</color>
+    <color name="preboot_card">#FFFFFF</color>
+    <color name="preboot_secondary">#8E8E93</color>
+    <color name="preboot_primary">#007AFF</color>
+</resources>

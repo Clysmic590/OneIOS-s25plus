@@ -3,6 +3,10 @@ package com.fahadali.oneos.ui
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
+import android.widget.TextView
+import android.graphics.drawable.GradientDrawable
+import android.graphics.Typeface
+import com.fahadali.oneos.BuildConfig
 import com.fahadali.oneos.R
 import dev.oneuiproject.oneui.widget.CardItemView
 
@@ -12,6 +16,25 @@ internal object PrebootCards {
     @android.annotation.SuppressLint("RestrictedApi")
     fun section(parent: LinearLayout, title: String? = null, gap: Boolean = parent.childCount > 0): LinearLayout {
         val ctx = parent.context
+        if (BuildConfig.APPLICATION_ID.endsWith(".oneios")) {
+            if (title != null) parent.addView(TextView(ctx).apply {
+                text = title.uppercase()
+                textSize = 13f
+                setTextColor(ctx.getColor(R.color.preboot_secondary))
+                setPadding(dp(this, 16), dp(this, 26), dp(this, 12), dp(this, 8))
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            })
+            return LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                background = GradientDrawable().apply {
+                    setColor(ctx.getColor(R.color.preboot_card))
+                    cornerRadius = dp(parent, 18).toFloat()
+                }
+                parent.addView(this, LinearLayout.LayoutParams(-1, -2).apply {
+                    if (title == null && gap) topMargin = dp(parent, 18)
+                })
+            }
+        }
         if (title != null) {
             // Bind the actual SESL9 PreferenceCategory through its native adapter,
             // exactly as Settings does, including theme, padding and accessibility.
@@ -32,8 +55,46 @@ internal object PrebootCards {
         }
     }
     fun row(card: LinearLayout, title: CharSequence, summary: CharSequence? = null, chevron: Boolean = false,
-        enabled: Boolean = true, onClick: ((View) -> Unit)? = null): View =
-        Cards.row(card, 0, title, summary, onClick).also { view ->
+        enabled: Boolean = true, onClick: ((View) -> Unit)? = null): View {
+        if (BuildConfig.APPLICATION_ID.endsWith(".oneios")) {
+            val ctx = card.context
+            val row = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                setPadding(dp(this, 16), dp(this, 12), dp(this, 16), dp(this, 12))
+                minimumHeight = dp(this, if (summary.isNullOrBlank()) 52 else 72)
+                isEnabled = enabled
+                isClickable = enabled && onClick != null
+                isFocusable = isClickable
+                if (isClickable) setOnClickListener { onClick?.invoke(this) }
+            }
+            val texts = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+            texts.addView(TextView(ctx).apply {
+                text = title
+                textSize = 17f
+                typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+            })
+            if (!summary.isNullOrBlank()) texts.addView(TextView(ctx).apply {
+                text = summary
+                textSize = 14f
+                setTextColor(ctx.getColor(R.color.preboot_secondary))
+                setPadding(0, dp(this, 3), 0, 0)
+            })
+            row.addView(texts, LinearLayout.LayoutParams(0, -2, 1f))
+            if (chevron) row.addView(TextView(ctx).apply {
+                text = "›"
+                textSize = 27f
+                setTextColor(ctx.getColor(R.color.preboot_secondary))
+                setPadding(dp(this, 10), 0, 0, 0)
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            })
+            if (card.childCount > 0) card.addView(View(ctx).apply {
+                setBackgroundColor(if (ctx.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK == android.content.res.Configuration.UI_MODE_NIGHT_YES) 0xFF38383A.toInt() else 0xFFC6C6C8.toInt())
+            }, LinearLayout.LayoutParams(-1, dp(card, 1)).apply { marginStart = dp(card, 16) })
+            card.addView(row, LinearLayout.LayoutParams(-1, -2))
+            return row
+        }
+        return Cards.row(card, 0, title, summary, onClick).also { view ->
             val item = view as CardItemView
             item.minimumHeight = dp(view, if (summary.isNullOrBlank()) 52 else 73)
             item.getTitleView().textSize = 18f
@@ -41,5 +102,6 @@ internal object PrebootCards {
             view.isEnabled = enabled
             if (chevron) Cards.setRowEnd(view, dev.oneuiproject.oneui.R.drawable.ic_oui_keyboard_arrow_right)
         }
+    }
     fun dp(view: View, value: Int): Int = (value * view.resources.displayMetrics.density + .5f).toInt()
 }

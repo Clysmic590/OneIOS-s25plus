@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="oneios_surface">#F2F2F7</color>
+    <color name="oneios_surface">#FFFFFF</color>
     <color name="oneos_text_secondary">#6C6C70</color>
     <color name="oneos_button_secondary_bg">#E5E5EA</color>
 </resources>
