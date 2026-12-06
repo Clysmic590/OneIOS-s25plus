@@ -1,0 +1,74 @@
+name: Build Rust drm2kgsl-sys runtime
+
+on:
+  push:
+    branches: [codex/rust-drm2kgsl-s25]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  runtime:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      VERSION: 0.1.76-s25-drm2kgsl-sys
+    steps:
+      - name: Check out the workflow repository
+        uses: actions/checkout@v4
+
+      - name: Check out the Rust OneiOS source
+        uses: actions/checkout@v4
+        with:
+          repository: akshaynexus/OneiOS
+          ref: a172c3081ff33b58392313561361d8b65831b4d4
+          path: source
+          fetch-depth: 1
+
+      - name: Set up Android NDK, Rust and oneios-tool
+        working-directory: source
+        run: .github/scripts/setup-build.sh
+
+      - name: Fetch virglrenderer drm2kgsl sources
+        working-directory: source
+        run: |
+          set -euo pipefail
+          scripts/setup/get-references.sh virglrenderer
+          test -f external/virglrenderer/src/drm/drm2kgsl/drm2kgsl_renderer.c
+
+      - name: Run host package checks
+        working-directory: source
+        run: |
+          set -euo pipefail
+          runtime/package/elf-check-test.sh
+          runtime/package/test.sh
+
+      - name: Build the runtime package
+        working-directory: source
+        run: tools/oneios-tool/target/release/oneios-tool build package "$VERSION"
+
+      - name: Verify the Rust drm2kgsl-sys payload
+        working-directory: source
+        run: |
+          set -euo pipefail
+          d=$(mktemp -d)
+          zstd -dc "out/release/oneios-runtime-$VERSION-arm64.tar.zst" | tar -x -C "$d"
+          for b in bin/xnuhost bin/gpuctl; do
+            if strings "$d/$b" | grep -q 'this build has no drm2kgsl'; then
+              echo "$b was built without drm2kgsl-sys"
+              exit 1
+            fi
+          done
+          runtime/package/elf-check.sh "$d"
+
+      - name: Upload runtime artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: oneios-runtime-${{ env.VERSION }}
+          path: |
+            source/out/release/oneios-runtime-${{ env.VERSION }}-arm64.tar.zst
+            source/out/release/oneios-runtime-${{ env.VERSION }}-arm64.tar.zst.sha256
+            source/out/release/oneios-runtime-${{ env.VERSION }}.runtime.json
+          if-no-files-found: error
+          retention-days: 14
