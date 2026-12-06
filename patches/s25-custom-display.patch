@@ -61,7 +61,7 @@ index 8d189c5..8a731d7 100644
                  tx(transaction, "apply", new Class<?>[]{});
                  Class<?> rect = Class.forName("android.graphics.Rect");
                  Object canvas = backSurface.getClass().getMethod("lockCanvas", rect).invoke(backSurface, (Object) null);
-@@ -138,18 +155,47 @@ public final class OneiOSDisplay {
+@@ -138,18 +155,52 @@ public final class OneiOSDisplay {
              tx(transaction, "setOpaque", new Class<?>[]{SC, boolean.class}, layer, true);   // the guest's X byte is not alpha
              if (!tx(transaction, "setFrameRate", new Class<?>[]{SC, float.class, int.class}, layer, (float) hz, 0))
                  log("no frame rate vote: surfaceflinger keeps its own refresh rate");
