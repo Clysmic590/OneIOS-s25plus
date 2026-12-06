@@ -664,10 +664,6 @@ android {
     }
 }
 
-kotlin {
-    jvmToolchain(libs.versions.jvmToolchain.get().toInt())
-}
-
 // A release without the key would be an unsigned APK: refuse instead (both editions).
 tasks.matching {
     it.name == "packageFullRelease" || it.name == "packageProbeRelease"

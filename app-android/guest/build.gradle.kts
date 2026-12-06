@@ -63,10 +63,6 @@ android {
     }
 }
 
-kotlin {
-    jvmToolchain(libs.versions.jvmToolchain.get().toInt())
-}
-
 // A release without the key would be an unsigned APK: refuse instead, as :app does.
 tasks.matching { it.name == "packageRelease" }.configureEach {
     val hasKey = releaseKeys != null
