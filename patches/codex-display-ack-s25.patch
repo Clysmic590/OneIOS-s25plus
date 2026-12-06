@@ -1,0 +1,31 @@
+Subject: [PATCH] pipeline direct display acknowledgements on S25 family
+
+Enable the bounded early-ack display path for the S25, S25+, and S25 Ultra
+host profiles. The runtime automatically falls back to completion
+acknowledgement when the display helper is behind.
+
+--- a/runtime/bridges/hw/host_device.rs
++++ b/runtime/bridges/hw/host_device.rs
+@@
+             "panel-fallback=1440x3120@120",
+             "touch-sleep=0",
++            "display-ack=send",
+             "boot-args-add=oneios-hid-buttons-builtin=1 oneios-button-haptics=1 oneios-malloc-reclaim=backboardd,SpringBoard oneios-disable-jobs-add=com.apple.mediaanalysisd,com.apple.mediaanalysisd.service,com.apple.intelligenceflowd,com.apple.PerfPowerServices",
+@@
+             "panel-fallback=1080x2340@120",
+             "touch-sleep=0",
++            "display-ack=send",
+             // The panel's rounded corners:
+@@
+             "panel-fallback=1440x3120@120",
+             "touch-sleep=0",
++            "display-ack=send",
+             "boot-args-add=oneios-hid-buttons-builtin=1 oneios-button-haptics=1 oneios-malloc-reclaim=backboardd,SpringBoard oneios-disable-jobs-add=com.apple.mediaanalysisd,com.apple.mediaanalysisd.service,com.apple.PerfPowerServices",
+--- a/runtime/xnuhost/src/config/tests.rs
++++ b/runtime/xnuhost/src/config/tests.rs
+@@
+-            "; defaults: panel-fallback=1440x3120@120, touch-sleep=0, boot-args-add=oneios-hid-buttons-builtin=1 oneios-button-haptics=1 oneios-malloc-reclaim=backboardd,SpringBoard oneios-disable-jobs-add=com.apple.mediaanalysisd,com.apple.mediaanalysisd.service,com.apple.intelligenceflowd,com.apple.PerfPowerServices, pen=auto, encoder=auto, ONEIOS_THERMAL_SOC_TRIPS=1, ONEIOS_THERMAL_SOC_SAMPLES=3, ONEIOS_CPU_FAST_FIRST=1, ONEIOS_CPU_PIN_CORE_CTL=1, ONEIOS_CPU_ALL_P=1"
++            "; defaults: panel-fallback=1440x3120@120, touch-sleep=0, display-ack=send, boot-args-add=oneios-hid-buttons-builtin=1 oneios-button-haptics=1 oneios-malloc-reclaim=backboardd,SpringBoard oneios-disable-jobs-add=com.apple.mediaanalysisd,com.apple.mediaanalysisd.service,com.apple.intelligenceflowd,com.apple.PerfPowerServices, pen=auto, encoder=auto, ONEIOS_THERMAL_SOC_TRIPS=1, ONEIOS_THERMAL_SOC_SAMPLES=3, ONEIOS_CPU_FAST_FIRST=1, ONEIOS_CPU_PIN_CORE_CTL=1, ONEIOS_CPU_ALL_P=1"
+@@
+-        "; defaults: panel-fallback=1080x2340@120, touch-sleep=0, corner-radius=34, boot-args-add=oneios-hid-buttons-builtin=1 oneios-button-haptics=1 oneios-malloc-reclaim=backboardd,SpringBoard oneios-disable-jobs-add=com.apple.mediaanalysisd,com.apple.mediaanalysisd.service,com.apple.intelligenceflowd,com.apple.PerfPowerServices, hw-backend-thermal=treble, hw-backend-fallback=1, encoder=auto, ONEIOS_THERMAL_SOC_TRIPS=1, ONEIOS_THERMAL_SOC_SAMPLES=3, ONEIOS_CPU_FAST_FIRST=1, ONEIOS_CPU_PIN_CORE_CTL=1, ONEIOS_CPU_ALL_P=1"
++        "; defaults: panel-fallback=1080x2340@120, touch-sleep=0, display-ack=send, corner-radius=34, boot-args-add=oneios-hid-buttons-builtin=1 oneios-button-haptics=1 oneios-malloc-reclaim=backboardd,SpringBoard oneios-disable-jobs-add=com.apple.mediaanalysisd,com.apple.mediaanalysisd.service,com.apple.intelligenceflowd,com.apple.PerfPowerServices, hw-backend-thermal=treble, hw-backend-fallback=1, encoder=auto, ONEIOS_THERMAL_SOC_TRIPS=1, ONEIOS_THERMAL_SOC_SAMPLES=3, ONEIOS_CPU_FAST_FIRST=1, ONEIOS_CPU_PIN_CORE_CTL=1, ONEIOS_CPU_ALL_P=1"
