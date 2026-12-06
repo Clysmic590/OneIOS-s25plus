@@ -14,6 +14,7 @@ jobs:
     timeout-minutes: 90
     env:
       VERSION: 0.1.76-s25drm2kgsl
+      GH_TOKEN: ${{ github.token }}
     steps:
       - name: Check out the workflow repository
         uses: actions/checkout@v4
@@ -43,6 +44,17 @@ jobs:
           set -euo pipefail
           runtime/package/elf-check-test.sh
           runtime/package/test.sh
+
+      - name: Add the pinned current hosted kernel
+        working-directory: source
+        run: |
+          set -euo pipefail
+          read -r ktag ksha < kernel/release-kernel.txt
+          mkdir -p out/kernel/current out/kernel/dl
+          gh release download "$ktag" --repo akshaynexus/OneiOS --pattern 'xnu-*.tar.zst' --dir out/kernel/dl
+          archive=$(ls out/kernel/dl/xnu-*.tar.zst)
+          echo "$ksha  $archive" | sha256sum -c -
+          zstd -dc "$archive" | tar -x -C out/kernel/current
 
       - name: Build the runtime package
         working-directory: source
