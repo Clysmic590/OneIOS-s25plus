@@ -500,6 +500,17 @@ class SystemsFragment : Fragment() {
             snapHelper = androidx.recyclerview.widget.PagerSnapHelper().also { it.attachToRecyclerView(carousel) }
         }
         if (state != null) carousel.layoutManager?.onRestoreInstanceState(state)
+        if (entries.size == 1) {
+            // The iOS-only manager has no carousel to centre or animate. Waiting
+            // for a snap here can keep the initially transparent view hidden.
+            initialDraw?.let { carousel.viewTreeObserver.removeOnPreDrawListener(it) }
+            initialDraw = null
+            carousel.scrollToPosition(0)
+            carousel.alpha = 1f
+            carousel.translationY = 0f
+            revealed = true
+            return
+        }
         if (!revealed) {
             initialDraw?.let { carousel.viewTreeObserver.removeOnPreDrawListener(it) }
             val family = CarouselSelection.family(ctx)
