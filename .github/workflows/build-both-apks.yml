@@ -27,7 +27,7 @@ jobs:
         run: |
           sdkmanager=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | tail -n 1)
           yes | "$sdkmanager" --licenses > /dev/null || true
-          "$sdkmanager" "platforms;android-37" "build-tools;37.0.0"
+          "$sdkmanager" "platforms;android-37.0" "build-tools;37.0.0"
       - name: Build both installable app variants
         working-directory: app-android
         run: ./gradlew --no-daemon --max-workers=3 :app:assembleFullDebug :app:assembleFullOneios
