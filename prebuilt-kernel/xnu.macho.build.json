@@ -1,0 +1,1306 @@
+{
+  "builder": "oneios-kernel",
+  "build_id": "xnu-12377.121.6-ios-27.0.1-24A446-f0de0d88fa28",
+  "sha256": "627ac628f5cfb63b01f780d290acef6410213d631325ad535694c185c1c8d2f1",
+  "bytes": 24921280,
+  "xnu": "xnu-12377.121.6",
+  "xnu_commit": "ac9718fb1af618d5ce8678d0dc6e8a58f252216f",
+  "profile": "ios-27.0.1-24A446",
+  "arch": "arm64e",
+  "machine_config": "BCM2837",
+  "kernel_config": "DEVELOPMENT",
+  "defconfig": "oneios_hosted_defconfig",
+  "config": {
+    "XNU_ARMCPU": "y",
+    "XNU_ARMVIRT_PLATFORM": "n",
+    "XNU_ARM_DT_PLATFORM": "y",
+    "XNU_BOARD_LAUNCH_POLICY": "y",
+    "XNU_BOOT_PROGRESS": "n",
+    "XNU_BUILD_ARCHIVES": "y",
+    "XNU_CRYPTO_BOOTSTRAP": "source",
+    "XNU_EXTRA_LD_ARCHIVES": "-Wl,-force_load,{tree}/build/oneios-drivers/liboneiosdrivers.a -Wl,-force_load,{tree}/build/oneios-board/liboneiosboard.a -Wl,-force_load,{tree}/build/oneios-hosted-storage/liboneioshostedstorage.a -Wl,-force_load,{tree}/build/oneios-gpu/liboneiosgpu.a -Wl,-force_load,{tree}/build/oneios-aes/liboneiosaes.a -Wl,-force_load,{tree}/build/oneios-keystore/liboneioskeystore.a -Wl,-force_load,{tree}/build/oneios-net/liboneiosnet.a -Wl,-force_load,{tree}/build/oneios-hid/liboneioshid.a -Wl,-force_load,{tree}/build/oneios-audio/liboneiosaudio.a -Wl,-force_load,{tree}/build/oneios-codec/liboneioscodec.a",
+    "XNU_HOSTED": "y",
+    "XNU_KERNEL_CHAINED_FIXUPS": "y",
+    "XNU_NATIVE_ADRENO": "n",
+    "XNU_NATIVE_ARCH_TIMER": "y",
+    "XNU_NATIVE_CS_HASH_CACHE": "y",
+    "XNU_NATIVE_LEGACY_DISPLAY": "y",
+    "XNU_NATIVE_PAN": "y",
+    "XNU_NATIVE_UFS": "n",
+    "XNU_OWNER_BOOT_MANIFEST": "y",
+    "XNU_OWNER_CACHE_MOUNT": "y",
+    "XNU_OWNER_CACHE_STARTUP": "y",
+    "XNU_OWNER_DATA_MOUNT": "y",
+    "XNU_OWNER_ROOT_AUDIT": "y",
+    "XNU_OWNER_ROOT_TRUST": "y",
+    "XNU_OWNER_ROOT_VOLUME_UUID": "00000000-0000-0000-0000-000000000000",
+    "XNU_OWNER_UNION_SYSTEMOS": "y",
+    "XNU_SOURCE_CORECRYPTO14": "y",
+    "XNU_SOURCE_PTHREAD": "y",
+    "XNU_SOURCE_STORAGE": "y"
+  },
+  "macho": {
+    "filetype": "MH_EXECUTE",
+    "entry": "0xfffffff007563488",
+    "chained_fixups": true,
+    "segments": {
+      "__TEXT": {
+        "vmaddr": "0xfffffff007004000",
+        "vmsize": "0x1a4000"
+      },
+      "__DATA_CONST": {
+        "vmaddr": "0xfffffff0071a8000",
+        "vmsize": "0x12c000"
+      },
+      "__TEXT_EXEC": {
+        "vmaddr": "0xfffffff0072d4000",
+        "vmsize": "0x9c8000"
+      },
+      "__KLD": {
+        "vmaddr": "0xfffffff007c9c000",
+        "vmsize": "0x4000"
+      },
+      "__LASTDATA_CONST": {
+        "vmaddr": "0xfffffff007ca0000",
+        "vmsize": "0x4000"
+      },
+      "__LAST": {
+        "vmaddr": "0xfffffff007ca4000",
+        "vmsize": "0x0"
+      },
+      "__KLDDATA": {
+        "vmaddr": "0xfffffff007ca4000",
+        "vmsize": "0x8000"
+      },
+      "__DATA": {
+        "vmaddr": "0xfffffff007cac000",
+        "vmsize": "0x290000"
+      },
+      "__BOOTDATA": {
+        "vmaddr": "0xfffffff007f3c000",
+        "vmsize": "0xd4000"
+      },
+      "__PRELINK_TEXT": {
+        "vmaddr": "0xfffffff004004000",
+        "vmsize": "0x0"
+      },
+      "__PRELINK_INFO": {
+        "vmaddr": "0xfffffff008010000",
+        "vmsize": "0x0"
+      },
+      "__PLK_TEXT_EXEC": {
+        "vmaddr": "0xfffffff008010000",
+        "vmsize": "0x0"
+      },
+      "__PRELINK_DATA": {
+        "vmaddr": "0xfffffff008010000",
+        "vmsize": "0x0"
+      },
+      "__PLK_DATA_CONST": {
+        "vmaddr": "0xfffffff008010000",
+        "vmsize": "0x0"
+      },
+      "__PLK_LLVM_COV": {
+        "vmaddr": "0xfffffff008010000",
+        "vmsize": "0x0"
+      },
+      "__PLK_LINKEDIT": {
+        "vmaddr": "0xfffffff008010000",
+        "vmsize": "0x0"
+      },
+      "__LINKINFO": {
+        "vmaddr": "0xfffffff008010000",
+        "vmsize": "0x48000"
+      },
+      "__LINKEDIT": {
+        "vmaddr": "0xfffffff008058000",
+        "vmsize": "0x9bc000"
+      }
+    }
+  },
+  "prelinked": false,
+  "kernelcache_kexts_added": false,
+  "apple_binary_inputs": [],
+  "restricted_sources": [],
+  "linked": {
+    "XNU_SOURCE_CORECRYPTO14": {
+      "archive": "tree/build/corecrypto-2023/libcorecrypto_kernel_noasm-namespaced.a",
+      "checked": true,
+      "archive_sha256": "fe980964646367c32a97b1400f8fff74a9e712c87683c58c8d1cd2397ae2a737",
+      "archive_symbols": 1191,
+      "in_kernel": 0,
+      "examples": []
+    }
+  },
+  "releasable": true,
+  "hosted": true,
+  "post_link": [
+    "hosted-fixup"
+  ],
+  "sources": {
+    "unixnu": "62d0b11773ec17561fb409ed6e4c5adfa29ff45b",
+    "unixnu_droidvm": "f9121cdc629d64cbd148980cdeef1f069c7f0068",
+    "xnu_linux_toolchain": "909990e4ec2c6cda30c20cdb23219946918c7fd6",
+    "oneios": "e51f783eaf169fd04efde344ff7d688b0a79fbdb"
+  },
+  "unixnu_patches": [
+    {
+      "path": "kernel/patches/unixnu/0001-keep-submodules.patch",
+      "sha256": "098eaaa7f4ceca179c1351f262f917b0348492001dd5a21c6f46b80cab3a4841"
+    },
+    {
+      "path": "kernel/patches/unixnu/0002-fileset-reference-owner-stub.patch",
+      "sha256": "ff2514401d2e88f74b527c5ca410f8f1f16e19148ca65ecf5437e9a460327b48"
+    },
+    {
+      "path": "kernel/patches/unixnu/0003-skip-source-seal.patch",
+      "sha256": "57be34201778e9a04de4fd0874fd8afd7831e5177b1704a18569c2510eaddd88"
+    }
+  ],
+  "board_sources": [
+    {
+      "path": "kernel/patches/oneios-hosted/aes/OneiOSSoftwareAES.cpp",
+      "sha256": "d79ed73ecc3aacab7117bf12d7eee811a6ab97a13ce64b2772767e4ee01d4f5f"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/drivers/SoftwareAES/NativeAES.cpp",
+      "sha256": "e05761b7c7a5077f695a108b522cc5b4b77ffc65be7c1ddf731fa37168499f22"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/drivers/SoftwareAES/OriginalAESABI.h",
+      "sha256": "14eda5b77c81054673198cb028bd0008cc39210b4fd47b5f609e177d1d090a19"
+    },
+    {
+      "path": "external/UniXNU-droidvm/package/SoftwareAESKeys.inc",
+      "sha256": "7bac513c395f455a7f077e13c300bde73815b5c1afe628128fed6230a5d33665"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/aes/IOAESAccelerator-24A446-v54.json",
+      "sha256": "fc35667b52a03eb6920f97f3a792304d4aee33f0773772f75650a7e307786dee"
+    },
+    {
+      "path": "external/UniXNU-droidvm/package/DroidVMVirtioSnd.c",
+      "sha256": "2f93c8c539c21e8f4f1ab5c1e758fb6c68b52ac52cc3c4c0c4ac3d3833a53f9e"
+    },
+    {
+      "path": "external/UniXNU-droidvm/package/DroidVMAudio.cpp",
+      "sha256": "183d08c8d557c88c0999f4a97acb6abd081c74298649f68d39ba0bc58215fe4c"
+    },
+    {
+      "path": "external/UniXNU-droidvm/package/DroidVMDmaRegion.h",
+      "sha256": "33d001d5357aa140cd9adbb9affc0679768cb74c27554313427f67f2d4d9c7d3"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/audio/OneiOSAudio.c",
+      "sha256": "cf07288bcb917e0f6e586eb725a2a474bd228e2e85ffc667c8bd86c079dd151e"
+    },
+    {
+      "path": "out/kernel-hosted-v0155r-24a/unixnu/oneios/ios-27.0.1-24A446/oneios_hosted/tree/build/oneios-audio/DroidVMAudio.cpp",
+      "sha256": "d92bfa90243bd0774acfcc3302a0a3ca5d26980f850e36de2ee02d0f0a5ce819"
+    },
+    {
+      "path": "external/UniXNU-droidvm/package/DroidVMCpufreq.c",
+      "sha256": "d41acf299cd2fe851dc4299506ff6970d8f15c35e6d52d90803b3801270e5661"
+    },
+    {
+      "path": "external/UniXNU-droidvm/package/DroidVMVirtioMedia.c",
+      "sha256": "e283181a297071c3f17e39186ee0e7a6c491fea4fe2d6e561cbef60f57d68ade"
+    },
+    {
+      "path": "external/UniXNU-droidvm/package/DroidVMVTHost.cpp",
+      "sha256": "4c64a8f6907f24361744ac767892d25d9e01c02780d389e35bdeaff5e5fb92ca"
+    },
+    {
+      "path": "external/UniXNU-droidvm/package/DroidVMVTParavirt.cpp",
+      "sha256": "d3d69b25799ca451ab39dd4141665897511265871c9ba24c8989ef7e6003185c"
+    },
+    {
+      "path": "external/UniXNU-droidvm/package/DroidVMVTWire.h",
+      "sha256": "0c2f16dc82d5ad729e771561f77f5a9df446f246cb59d04b68998cc79d484c7c"
+    },
+    {
+      "path": "external/UniXNU-droidvm/package/DroidVMDmaRegion.h",
+      "sha256": "33d001d5357aa140cd9adbb9affc0679768cb74c27554313427f67f2d4d9c7d3"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/codec/OneiOSCodecPicture.h",
+      "sha256": "e5e8d71d4b63c3ff64396d0524e6d1369aa3e05880c45bb2cd4d5fc187f1574c"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/codec/OneiOSCodecWait.h",
+      "sha256": "5d8bd9d48b0b7e90e25b3c592be2a683980cf9b290e76aa1255af3e3b45e0296"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/codec/OneiOSCodec.c",
+      "sha256": "f4ff62ac6426c806aad82f4500748ba4a8a9bd58182068146eff4fd6c065cdda"
+    },
+    {
+      "path": "out/kernel-hosted-v0155r-24a/unixnu/oneios/ios-27.0.1-24A446/oneios_hosted/tree/build/oneios-codec/DroidVMVirtioMedia.c",
+      "sha256": "0996ec0d3ba9b271430dbd941889345309d9cb89f0348d8b6bd8be51cb091fac"
+    },
+    {
+      "path": "out/kernel-hosted-v0155r-24a/unixnu/oneios/ios-27.0.1-24A446/oneios_hosted/tree/build/oneios-codec/DroidVMVTHost.cpp",
+      "sha256": "72bfaad03e5612b1e9020b70df9a9b8068233dcf2a8cbc4f7a6ed537b5070527"
+    },
+    {
+      "path": "drivers/bridge/OneiOSBridge.c",
+      "sha256": "61e27ce2f44cba46fb31fc53608bb12464a57b9af6a9defff590241cfd9d0c73"
+    },
+    {
+      "path": "drivers/haptics/oneios_haptic.c",
+      "sha256": "0880141b345cc516d2eec2f55520fe77737dee641a32e1dff2118102f0a1ae39"
+    },
+    {
+      "path": "drivers/haptics/OneiOSVibrator.cpp",
+      "sha256": "1f6e147ec145ae1a8d6bd05436dc9c3e1d422e5ce8c84b8f3ea3ed7bf9b9be62"
+    },
+    {
+      "path": "drivers/haptics/OneiOSButtonHaptics.cpp",
+      "sha256": "90c458a1b7b808872623fc9649061005f45c8abd5eac055343c3652c3a4e18aa"
+    },
+    {
+      "path": "drivers/bluetooth/oneios_bt.c",
+      "sha256": "8530cdf2c2f07158f603d169a10a6b3f963807be74c844905f3c540ac33093ad"
+    },
+    {
+      "path": "drivers/bluetooth/oneios_bt_h4.c",
+      "sha256": "0249bc6711dd554221fef31187d1da31021f90f6e74f10e9f0591269695fa099"
+    },
+    {
+      "path": "drivers/bluetooth/oneios_bt_ios.c",
+      "sha256": "e4a72e94112e8caedcd0a1b5598db152e85649c1c46d857bd32ba71869f8b2d4"
+    },
+    {
+      "path": "drivers/bluetooth/oneios_bt_ctl.c",
+      "sha256": "d298e8e26b7215d24896f28ff68213c2373e98d77c01b7251a1412659cbf2024"
+    },
+    {
+      "path": "drivers/bluetooth/oneios_bt_dev.c",
+      "sha256": "2a3787ada3d418afafd692a218db489043516ce62cdca272fa01ef6e4331c5cc"
+    },
+    {
+      "path": "drivers/bluetooth/oneios_bt_sk.c",
+      "sha256": "a63e6086a01ebb87d96eb6d1ab28c206a1fb0880d5bb26a38f899847c49e39a0"
+    },
+    {
+      "path": "drivers/bluetooth/OneiOSBluetooth.cpp",
+      "sha256": "58181a777ba88ed7680e86e2810623414d59710d62484603ca04e3556856ab35"
+    },
+    {
+      "path": "drivers/brightness/OneiOSBacklight.cpp",
+      "sha256": "e4287bb2011dcd1f7ffc9e78243381494e41354a92a3fd27c290fcccdd1bc24c"
+    },
+    {
+      "path": "drivers/battery/OneiOSBattery.cpp",
+      "sha256": "0e85da8d67ddf8850d1472f45dd286f99f62f9798728b9a4dd3e8110b3ea2313"
+    },
+    {
+      "path": "drivers/thermal/OneiOSThermal.cpp",
+      "sha256": "7b4a17547c9953e679fd9d537b0b6e770f2615f0dc3e8dc1227191678fe8f792"
+    },
+    {
+      "path": "drivers/camera/oneios_camera.c",
+      "sha256": "64459a8370648aea3bfc066c4e863b3168db80361f72865a7e5a13e88479e6a4"
+    },
+    {
+      "path": "drivers/camera/oneios_camera_dev.c",
+      "sha256": "1230b3f06e61e8b37d255226f41210d5388c67ee0371b9acd521317a72960cbf"
+    },
+    {
+      "path": "drivers/camera/OneiOSCameraService.cpp",
+      "sha256": "10e8be741812a6f641aae2c8202b3b59eaa1f99657efcd923dc64475c845d118"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/gpu/OneiOSGpu.cpp",
+      "sha256": "65e9911b817b197c5a87fa1ab1dd3dc2ec892dedbb6f29d1a367847706256608"
+    },
+    {
+      "path": "external/UniXNU-droidvm/package/DroidVMVirtioGpu.cpp",
+      "sha256": "2849bebe195532b7504995be183ecdb3b03d7bab0b5b1d83b2a5444e74a1e8f9"
+    },
+    {
+      "path": "external/UniXNU-droidvm/package/DroidVMVirtioGpu3D.cpp",
+      "sha256": "f7f13d85fcbbd33d2c135e62f697d0a2961f1d60cb8678baf49887b33052aba4"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/gpu/OneiOSAdreno.cpp",
+      "sha256": "e1702fd457b2e6e35cd33e4446caf5bbec43d1be182fe7caed3e4694c15a7df1"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/gpu/OneiOSGpuChoice.h",
+      "sha256": "df3bc899f0dbbbe0a9c987b2edb2aea08999e2568d10ffc079967d3c939a32c5"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/gpu/IOAcceleratorES-24A446-v54.json",
+      "sha256": "fb557009325f5adeb80b20d053a611466d9e11b67814c8606d13dfb9d6207e65"
+    },
+    {
+      "path": "external/NativeMetal/OriginalAcceleratorABI.h",
+      "sha256": "211e922f9b760ddec2e3453db6584bac57597b3d39e4bf0d013c1b2debd53365"
+    },
+    {
+      "path": "external/UniXNU-droidvm/package/DroidVMGpu.cpp",
+      "sha256": "b6fd25dcb97f1525b6ab70b0201880b694194e55623a7ff13ecf384d4bf4bb55"
+    },
+    {
+      "path": "external/AdrenoPM4/AdrenoPM4.c",
+      "sha256": "c4b0227859a1e771c5f349524b718b08444f518ef960bfa4b50f6fd4ab30ad2f"
+    },
+    {
+      "path": "external/NativeAdreno/NativeAdrenoAccelerator.cpp",
+      "sha256": "e5df79db4329a9254a320ee38c1014b357b7f7ba9218d707359bc233be4eb724"
+    },
+    {
+      "path": "external/NativeAdreno/NativeAdrenoPublish.cpp",
+      "sha256": "e7f02df61d125dcc20ad6b39917c80fb6df941e38e7918f42aab20aa7066359d"
+    },
+    {
+      "path": "external/NativeAdreno/NativeAdrenoUserClient.cpp",
+      "sha256": "7f78e6310d4e9ec7eccecf09e2992fef061dfa22d6f13e1e9e4f9a955e6d6550"
+    },
+    {
+      "path": "external/NativeAdreno/NativeAdrenoSubmit.cpp",
+      "sha256": "1ec3bf74f1c6091f06cec3ba15749570eea6a4692a02281580a812a8e98ed3ee"
+    },
+    {
+      "path": "external/NativeAdreno/NativeAdrenoMemory.cpp",
+      "sha256": "7ba40b0bee5fec26435e8df963db868fdb76feb3eb71bc22982f5c38f60ee73c"
+    },
+    {
+      "path": "external/NativeAdreno/NativeAdrenoCpu.cpp",
+      "sha256": "b22d613d1c8a73e33ef1ccaf02e0e5096a96c7a7c08ec911dea7b6df4e5e0515"
+    },
+    {
+      "path": "external/NativeHidInput/NativeHidInput.cpp",
+      "sha256": "ea357ccfe634b078cc47a7c0180cd10f01fef099701654eb64dc87afd9f76ac2"
+    },
+    {
+      "path": "external/UniXNU-droidvm/package/DroidVMVirtioInput.c",
+      "sha256": "8a22446024c9d23e230055a4d13d1b205de2d72d7b201f0d35cddf8f98d530fc"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/hid/OneiOSSideKeys.inc",
+      "sha256": "8f326bad2d44f369d5f478861b1fd89a337926070387024f581b5208c5960c93"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/hid/OneiOSHidInput.cpp",
+      "sha256": "e00ff1e4fd72f7fc1afe42d963f2027089f13cfd94cca4908ef73c12eb59a163"
+    },
+    {
+      "path": "drivers/brightness/OneiOSALSDevice.cpp",
+      "sha256": "4621c0cd39e3673cb60754854cdc6a852803996857f3e93b39ae7f1d060af606"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/hid/OriginalHidDeviceABI.h",
+      "sha256": "7223ff4acb624f2f693bcaf94dbe27a914542daebba2b6fd57194f22980b9533"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/hid/IOHIDDevice-24A446-v54.json",
+      "sha256": "3756ab9ff4adaf977d1e18bfd93be7b4372657097b7eaffb8c4c66db84d5e578"
+    },
+    {
+      "path": "external/UniXNU-droidvm/package/DroidVMMotionHid.inc",
+      "sha256": "1bdf7d36e5bcf0e3a24598c71bf58b21f592d13908f3c196ca66bdc115c7a2af"
+    },
+    {
+      "path": "external/UniXNU-droidvm/package/DroidVMSensorProcessor.cpp",
+      "sha256": "c9efbd5e95ad652fa4237d4a10011a8f3c6a926bb370fea284bdf7aefc2ae176"
+    },
+    {
+      "path": "external/UniXNU-droidvm/package/DroidVMMotion.c",
+      "sha256": "792c82e1061c73dd830ea4955ad5734c160f9d3241150b5052d3c531232c4274"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/hid/OneiOSALSEvents.cpp",
+      "sha256": "6204f4c7b73d5cac64889e3b22f05cda052d5eeaf3f1d339ea005f44769885a3"
+    },
+    {
+      "path": "out/kernel-hosted-v0155r-24a/unixnu/oneios/ios-27.0.1-24A446/oneios_hosted/tree/build/oneios-hosted-storage/IOBlockStorageDevice.cpp",
+      "sha256": "fe36f1cc690f9b8fbea8341f7234da71704a44a8f9ac4ceb7e5026daef901b22"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/storage/OneiOSHostedDisk.cpp",
+      "sha256": "8e51972fc38f093e64dc09a632b6926ba52a4ec9ef0b9f651bf10a2e3b8bfdb9"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/storage/OneiOSHostedStorage.cpp",
+      "sha256": "7ba0cb9741ed6714d18c9fb0403f7f8e573b633844d52e1d1d669532aa7ffbf7"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/keystore/OneiOSKeyStore.cpp",
+      "sha256": "dfc3c4d608579faa3bcc1a34a80517c132f718dee31adf3f8a3c02606505b556"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/drivers/AppleKeyStoreState/NativeKeyStoreEvents.cpp",
+      "sha256": "273b030afee897e48c30bc917c4df8a9c4d94a189d073ef80c0e0a15caef82ee"
+    },
+    {
+      "path": "external/UniXNU-droidvm/package/DroidVMVirtioNet.c",
+      "sha256": "501e6fcc854d968c8bc75a430550fafa6e3b15c3374b3b60037abc9f5006824c"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/net/OneiOSWifi.cpp",
+      "sha256": "9f080709791e9f064cb03d0409998279a16f74a8f759541a7ec6027e18c16491"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/net/OneiOSWifiLayout.cpp",
+      "sha256": "74f49c43de51ef830d9c21451bc8a300cc2badb42781b572200c62f6c8022df9"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/net/OneiOSAwdl.cpp",
+      "sha256": "0192a368f3e6aa3c7b36eea103a395aae2baebd04a285e5fedc4b5c318b3b0e6"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/net/OneiOSAwdlNeighbor.c",
+      "sha256": "5167d0069c8c507e1892b9b92ea2d194730925ce05ff69715480a59fd283682d"
+    },
+    {
+      "path": "drivers/net/oneios_wifi_proto.h",
+      "sha256": "09c55845a5940084aca09127ffca0c1a102d26af7d217c633322fb10bd4418b5"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/net/IONetworking-24A446-v54.json",
+      "sha256": "d46340220beffc5922eb634957610581bb1d8bf6b32e711d1e707d29695b6466"
+    },
+    {
+      "path": "out/kernel-hosted-v0155r-24a/unixnu/oneios/ios-27.0.1-24A446/oneios_hosted/tree/build/oneios-net/DroidVMVirtioNet.c",
+      "sha256": "19c32a4c15ed5385e7a1413f074087e25e1d4a23d29ea67b9a07dfea7108f6c2"
+    },
+    {
+      "path": "drivers/net/awdl/awdl_core.c",
+      "sha256": "3d0270e6bd0e4bedbd5a3b13aa2bc12e679ae3c23574ecdb21aa2eeaf03712ed"
+    },
+    {
+      "path": "drivers/net/awdl/awdl_wire.c",
+      "sha256": "014f127bc829d825aaf883ab6955ad5580142d48fffe17008cec58e3fb2e6c65"
+    },
+    {
+      "path": "drivers/net/awdl/awdl_data.c",
+      "sha256": "b7d9bf855e9a0efa2fcf91c10766ed01dbee657290a3d1b14ee37231b5a96664"
+    },
+    {
+      "path": "drivers/net/awdl/awdl_schedule.c",
+      "sha256": "ff168a848a8701612ed5d74b78474fd9f9f117dd93dcf65cd2079f082c64c1ef"
+    },
+    {
+      "path": "drivers/net/awdl/awdl_services.c",
+      "sha256": "d44d30e9110017eefbe35d866766e57e5b7b5a072d6e40ac79380119744e62fc"
+    },
+    {
+      "path": "drivers/net/awdl/awdl_tx.c",
+      "sha256": "892ede785cc2e348b2d4df02e88338ed901df47ac52dfb92ba22b9484c093016"
+    },
+    {
+      "path": "drivers/net/awdl/awdl_radio.c",
+      "sha256": "778e4a9b2fa7815b95369fb1192b75ea63850c0639fad271bb885b3db4eb2b06"
+    },
+    {
+      "path": "drivers/net/awdl/awdl_apple80211.c",
+      "sha256": "69baeff75b8409e8deec3a61980dcd2546c6643dac9577481491bc23a3ec155a"
+    }
+  ],
+  "patches": [
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/bcm2837-machine-config.patch",
+      "sha256": "aee609b3a399a34aecd1fdff8a96622ab520b531bc981a9bd8e1f45c458e3adf"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/local-availability.patch",
+      "sha256": "fc43703425115c82a3bdde8621053dd32de1a525e3764b365f5aacfe11897e26"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/cxx-flag-dependencies.patch",
+      "sha256": "020ff181e766c138ec3cf42b7197a4eb2c74f0afc4c077966e3cb3adbf691c59"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/external-archive-dependencies.patch",
+      "sha256": "7f6e2e1971747e59714c580ce245a47d1aa5217d1a8c09293ee034ba0b350f70"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/public-entitlements-header.patch",
+      "sha256": "132dd15ce3fc31dbe175c2fcf1d9cebcd42559cc1d97391ce2bd11122ffb652b"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/apple-only-cpu-tunables.patch",
+      "sha256": "3e639e6549c6fc56599d95c4a84ae5ee6123628108ece5976c30e65c19659dee"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/non-apple-cache-monitor.patch",
+      "sha256": "b0c1dcf6f2763318bb28a5c15bf2bc990bc8aadb6a2a819bdde6bdffec3f55a5"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/native-4k-bootstrap-capacity.patch",
+      "sha256": "0f6e27ff7ffaa6daed425b6a57e2edce981f27cc5326845ee76b7b402531957b"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/native-dt-panic-region.patch",
+      "sha256": "091fdf08b4043b36619fddb4bd580878673889f053b232169585491512a24733"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/armvirt-platform-personality.patch",
+      "sha256": "855da0e94e36ad86b8cec4adb72bd0d608f07e87d8e8945b2c7ad0d7b499d37a"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/native-aes-personality.patch",
+      "sha256": "4c8e5c18b7605c5adfcee8e4ec9e9c7fa1dee39c9db11173aad47dcef7f2ab9f"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/null-root-media.patch",
+      "sha256": "c4bb264feffc582f5e0633a34ac53cbb749f5a3e2cd9b3d898f80cffcedc3739"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/zzx-pmap-sync-64bit-pa.patch",
+      "sha256": "e15821f127754419735cf64bd036d2f88d2d45a303427d1c935b4da6c34c1148"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/native-quiet-managed-page-report.patch",
+      "sha256": "2d4c2d744a954d7de2d905082402682f68dda954586ae280d02f68b0dfe83ad7"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/native-priv-work-interval.patch",
+      "sha256": "784d7b9f444850a5b6e0766771e9d8bb4ca3c1af64a4e861a321ce99ca2f72cb"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/native-work-interval-instance.patch",
+      "sha256": "7a18a6c31e7af0b2fd7b2105fb22c64fab80673f078a41f0469718eb24721c8e"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/native-work-interval-soft-fail.patch",
+      "sha256": "d1ae08cca0a059a20a7c6b5c405dc75487777658203306a829b627cef49d3be7"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/kernel-sdk-root.patch",
+      "sha256": "ce6eb317c60db1a5a4e9411029bd014bdc691364ea5ce57ec205faf00cff61ea"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/source-machine-layer.patch",
+      "sha256": "5aa6607f97c3f823a94dd67df7cf14a0c2a27cfa435513ab29bc7a33f9bda500"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/native-pac-keys.patch",
+      "sha256": "bde489fafacb80f059cda6b3cf4547229802319fcf8ff5a4e90664955a7ba16c"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/public-entitlements-v2-header.patch",
+      "sha256": "3646aa669c4126b715f5b3504ec6f641a38d15399addbc67ab47308d35245e1c"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/no-apple-cpu-counters.patch",
+      "sha256": "3d1a22541d38519be6fac6e9ef5b795d35bcfba2cfb4181e0dce1d0fa3ec75df"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/apple-only-core-type.patch",
+      "sha256": "78c2bd61a204ae682f878bc498d98cd0b7bec4ff56ef9eb69e3b036fdd1aaf7e"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/public-pmap-sart.patch",
+      "sha256": "c83beaf7f6eeb9aa149e070c5c549ace08020a74414e3beacb3f4db097671d3f"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/public-pmap-without-monitor.patch",
+      "sha256": "4e5fad954cb6b451ff6417da5c9fda708c8176b8caba494e48546ce4a8aa1121"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/optional-kernel-support-archive.patch",
+      "sha256": "f344edb0abb74082aa382ac902e0dec1045b3d501981a0e0aa8776f77fd82786"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/public-missing-definitions.patch",
+      "sha256": "ab0bf398fff722610ecdd8a50db912fb8355d5a7f2775c6a5a715a6e366e2555"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/source-corecrypto14-bootstrap.patch",
+      "sha256": "7f678a620312094e5a31fb98659a01ba0e6e6318658e329feb16e4e006f614dd"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/source-pthread-bootstrap.patch",
+      "sha256": "b97b7e63cf1fa89f1d931e961963d2f91665e13b4a782c421ca63e93b1b901e6"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/native-arm-pan.patch",
+      "sha256": "9d171dd00a8ac07c0ca6374258f4ee6ce6d02667abd0117415585d616b0e08e8"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/mockfs-intermediate-lookup.patch",
+      "sha256": "03680b2105cdf617aee78fd512ad9aba7b2f2a72af0b65f7197110724b6bf35a"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/mockfs-memory-device-width.patch",
+      "sha256": "1fdb181fca7dc57d35cc206b59769f4635174b9e133ed9ee07aeb293c5d572a4"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/mockfs-statfs.patch",
+      "sha256": "c620dc455f8a56700f4b3bd25ffcb2e9b14a9e8e5cf8a57205ff2e22433fab23"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/mockfs-test-file.patch",
+      "sha256": "cc8c6b1c17b11258b438b29b67fcc7db27981eb8d3cf278069f78bf8b341248c"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/mockfs-typed-allocation.patch",
+      "sha256": "2173750f195ab4032f7a8d47276ad3074f6268c2fd68dd33afa0670aaef0aa32"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/native-lookup-trace.patch",
+      "sha256": "056421b3f1b31034d6301f0a17cda78d675f726b3ad02d468ea5c0fddbd6f30d"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/native-union-getattrlistbulk.patch",
+      "sha256": "2908dcc79ebd0cd657c741f8e1de04dab720eeb12f495da97ab09d0416ee10f8"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/native-union-lower-directory.patch",
+      "sha256": "905c52369f6ff5336323dc729f38d238ba735b607de826f433615ec7aba8d927"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/native-union-getdirentries-eof.patch",
+      "sha256": "449c750bf893e7cd40a0989fc6a1cef4eae313f507b1b606b1e489118bc7e84e"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/native-work-interval-trace.patch",
+      "sha256": "049b262f6fc24ba10cd0f454a1d7d97a3284d6679430e41af44516cca5ccfbff"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/offline-component-load-probes.patch",
+      "sha256": "2ebb33e36766dd4b8282ca27067173aa0a12567daf69e24facde439ffecf8732"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/offline-legacy-start.patch",
+      "sha256": "1d9922f3b17e28a7f8b67d58ec0f9f4dbfdb5eb1aa4b54b9520f6b8cbe1ff312"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/offline-native-gpu-broker.patch",
+      "sha256": "e8148bfbf2a87238db07a61681a732436e7b28aaf40b7b919429b438b80aa4a0"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/offline-owner-boot-manifest.patch",
+      "sha256": "5eb2a393ca5c3fd3c39fc861330ec4082e8001af5187382e49f911d8103ec4dd"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/offline-owner-cache-carrier.patch",
+      "sha256": "55c588e619f9f54fbfef401b0b9198bfd54f67cdb361c25b1756d8b5efc5b9c3"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/offline-owner-root-binding-audit.patch",
+      "sha256": "3bdd80daa9b76003e414eeb08dfa68284fa6d0757740b7aac8bc9b4533ba228f"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/offline-owner-root-crypto-probe.patch",
+      "sha256": "1b94332c8c8f1287311854fe4d65794322f14d4d7ee7aad871e2e076ae2fd140"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/offline-owner-z-air-init.patch",
+      "sha256": "e32f4224e22628eaa4516467875bc922be555bc112424c1b49551fefef4779f8"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/zzw-native-adreno-sandbox-grant.patch",
+      "sha256": "88edfd3614b05635c75ee721d623b4f4bcb8e3b46e26f6c528dcedb069192cbe"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/zzwb-native-sandbox-grant-set-properties.patch",
+      "sha256": "17d14e224d62616a88ab802b111c327f8c6ec9835404981b5f6b8a0df62f21d7"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/zzyc-owner-skip-launch-constraints.patch",
+      "sha256": "dc43eefd6234d19667a532e8df47688bffc4d90988bbd7ffdeeb60ee1131d4ea"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/zzyd-owner-hide-vmm.patch",
+      "sha256": "45e2efdc4f1149e71a6426a75819c21e07417051d06440435bb51dcaec76d353"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/zzye-owner-debug-task-ports.patch",
+      "sha256": "70c70abed3e038fe1a254e8ca8e8ae15e270d488b5ed42cce4b845995131d5ee"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/zzyf-owner-debug-vnode-read.patch",
+      "sha256": "0509729426012e2b8877d1aacf2e6d69a24e3216257df8c65b122e3c740b37f0"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/native-4k-user-abi.patch",
+      "sha256": "878c05a48cf1d1579e87630897fbb74814f9aef1e6974ba16879f171c147ec59"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/native-4k-signature-hash-cache.patch",
+      "sha256": "de977185c493e2c5398a1c0a279c192cb8bba07f2d38ad09f4a84e9e50621cb8"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/native-4k-shared-region-slide.patch",
+      "sha256": "08b1ce81df07619bada0d128fd4a5f87d697d7dbade757bc218fd92d26087ac8"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/native-text-fixup.patch",
+      "sha256": "49571672a1f864c0004107de638ae76c1afb34eec6f04d324df8846989b694fd"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/non-apple-iommu-bootstrap.patch",
+      "sha256": "9eb174b826c07fac68b5c2a50ff060846f6667bd7bf9161d7ec94b55a49097e3"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/offline-owner-systemos-mount.patch",
+      "sha256": "9aec7d97a579569ac63127555d3d659e6f5d7ebe7599cb3e548e7c45cb89e447"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/zzy-native-gpu-addon-mount.patch",
+      "sha256": "dc99000e172430e00c4cc14e8f99e7437b83d805342dc27f28ec5b4a42871a82"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/zzy-staged-system-apps.patch",
+      "sha256": "87ec9184b9b6ce6be1776ee2e4f295cbc5c43d2377872ef2efc987edd4dcbbc5"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/zzyb-native-cryptex-os-view.patch",
+      "sha256": "650d5b6da6f20445c9da632e0ab16525de4882728b2274acd1c10dc5f1e7cdd7"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/arm64e-threaded-starts.patch",
+      "sha256": "cbeac2e43c63f726a97bb754b3d48e8305c9aada907cc1ad64d91d773965dc53"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/native-security-init.patch",
+      "sha256": "03f8feda7480bd915ca19d1f040ed590c8474847de89b237914de3f6673b2943"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/trustcache-runtime-layout.patch",
+      "sha256": "389238acb4e12e5ecdd11295aeb46ade69923439e76483250569e4155046432b"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/fileset-unmapped-call.patch",
+      "sha256": "ba41d37493e0fcf2557c5ec57eff2d5790c768b27af63debfe69d5d3e9695f77"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/native-4k-block-split.patch",
+      "sha256": "411acef69d746d3bf33e38ad0b835debd2658fa0c0e25dcaa61a718bed7fca06"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/zzz-boot-progress.patch",
+      "sha256": "3d2fc655c8474e7040aaa488a6bd34809834b4d6a6d5e9136e02b36c35ece1bd"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/darwin26-syscalls.patch",
+      "sha256": "dfe21bb568b995aa2074b1a7db0c7dcc290cc7459d2b7a1814e2ab06996fab85"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/darwin26-kpi.patch",
+      "sha256": "ff00540665aadcf36caa3a42c81f6b2456d710171caf49a43146ceb42dd609a3"
+    },
+    {
+      "path": "external/Droid-VM-UniXNU/patches/xnu-12377/darwin26-shared-region.patch",
+      "sha256": "2f936e9d87d2724f569e43e1847c13a3cd4859eb0ec0f8fbb6956ae1bd779723"
+    },
+    {
+      "path": "external/UniXNU-droidvm/ipados27/patches/xnu-12377/ipados27-bringup.patch",
+      "sha256": "30433758884783f8d326e5e9fc8ead997a820a31b51566cacb5f239518a354be"
+    },
+    {
+      "path": "external/UniXNU-droidvm/ipados27/patches/xnu-12377/native-board-launch-policy.patch",
+      "sha256": "e09bd3eea8982ab8fe191d046ce7a80c643752b11f1b733551c761b22ce9e327"
+    },
+    {
+      "path": "external/UniXNU-droidvm/ipados27/patches/xnu-12377/zzx-pmap-sync-flush.patch",
+      "sha256": "e79d177b3962b3b56b5d5c81bceebf6155d218a2e269b7758c984b07c03f3f11"
+    },
+    {
+      "path": "external/UniXNU-droidvm/ipados27/patches/xnu-12377/zzw-native-sandbox-grant-patterns.patch",
+      "sha256": "53cc155725bb172fc8925f0f284b23745cecd0cbaf182aea25d592a472bb04b8"
+    },
+    {
+      "path": "external/UniXNU-droidvm/ipados27/patches/xnu-12377/source-storage-start.patch",
+      "sha256": "a2d587df5d6e34083aaef926ed2c5f740d482d2e72bbb0298e438622e671f90d"
+    },
+    {
+      "path": "external/UniXNU-droidvm/ipados27/patches/xnu-12377/droidvm-amp.patch",
+      "sha256": "a150591f768b4f9c33c4e88fbeeba565fde00d322041d954083bce46b1caf5e7"
+    },
+    {
+      "path": "external/UniXNU-droidvm/ipados27/patches/xnu-12377/droidvm-native4k-once.patch",
+      "sha256": "c1fb74a3fbe1cba2f019fe03449f3016df138ca5689807d6d619eb34d29e594a"
+    },
+    {
+      "path": "external/UniXNU-droidvm/ipados27/patches/xnu-12377/droidvm-pressure-pageable.patch",
+      "sha256": "d3c5713c027cb5c2a51e4e583435adfd2c303ad28d8ccf710d4325cd78f7c2f3"
+    },
+    {
+      "path": "external/UniXNU-droidvm/ipados27/patches/xnu-12377/droidvm-free-target-bytes.patch",
+      "sha256": "058d4d47672949844767f7daecc6debe470d9705a576ce6b98a434ffa6b73fe0"
+    },
+    {
+      "path": "external/UniXNU-droidvm/ipados27/patches/xnu-12377/droidvm-dyld-16k-peek-first.patch",
+      "sha256": "fe1312c529b1985267eb7cf2b227fb0938df20f2300d1f3007c74d6091e97c96"
+    },
+    {
+      "path": "external/UniXNU-droidvm/ipados27/patches/xnu-12377/droidvm-native-pac-user-jop.patch",
+      "sha256": "3f47a0152732d42e548ab570902c02ee5f046d8b0434bd841c5e50586c660d24"
+    },
+    {
+      "path": "external/UniXNU-droidvm/ipados27/patches/xnu-12377/droidvm-timebase-24mhz.patch",
+      "sha256": "bda139ed056b3b9a06dd37f32cbf38e4d62da7b621308601e11cf7f0c8c234b1"
+    },
+    {
+      "path": "external/UniXNU-droidvm/ipados27/patches/xnu-12377/droidvm-text-fixup-bitmap.patch",
+      "sha256": "b94b40f6d8a9b333097f34dd18e78e8d959d0ee6c818c53cf8a90365989cd180"
+    },
+    {
+      "path": "external/UniXNU-droidvm/ipados27/patches/xnu-12377/droidvm-gpu-grant-apps.patch",
+      "sha256": "b5fdfb271bf35adbd900d7499fef1f84f02fce682caba46f22f2343f9f7889c0"
+    },
+    {
+      "path": "external/UniXNU-droidvm/ipados27/patches/xnu-12377/droidvm-native-pac-user-ib.patch",
+      "sha256": "4a2bd573566f915ed975ea7079fc0bd019905b15f6f6700bd9db61c4d41e50db"
+    },
+    {
+      "path": "external/UniXNU-droidvm/ipados27/patches/xnu-12377/droidvm-osmetaclass-adopt-superclass.patch",
+      "sha256": "588d1fc94835346378b24aec50eda4979c26f89d246c8453cbc41afc54c0faed"
+    },
+    {
+      "path": "external/UniXNU-droidvm/ipados27/patches/xnu-12377/droidvm-gpu-sandbox-first.patch",
+      "sha256": "636b59d4ef82be49e99ab24a531bf2e0eb7e16ab2eb75641a9c854042b003a9f"
+    },
+    {
+      "path": "external/UniXNU-droidvm/ipados27/patches/xnu-12377/droidvm-surface-gpu-wait.patch",
+      "sha256": "3fdc39674f724b99ddd24160324d55b0fa8f625b0b3f96f11ca619394b517208"
+    },
+    {
+      "path": "external/xnu-linux-toolchain/patches/xnu/portable-kalloc-type-builtins.patch",
+      "sha256": "210e9531fee3e9cae1afedbcd0445f63e06ae6c5cc658e05a609b3f59615a5cf"
+    },
+    {
+      "path": "out/hosted-device-v0155r-24a/patches/xnu-12377/oneios-stock-clang-ptrauth.patch",
+      "sha256": "3c4db49464113d940078ab2e554d3ea6c6bdf10854d4039299bc543d39908efc"
+    },
+    {
+      "path": "out/hosted-device-v0155r-24a/patches/xnu-12377/oneios-no-apple-iig.patch",
+      "sha256": "2bd8a1a61b5202533f7aade0cca3c5b69efb7cd798dc0f898988b9c4675513c5"
+    },
+    {
+      "path": "out/hosted-device-v0155r-24a/patches/xnu-12377/oneios-board-start.patch",
+      "sha256": "8dfe5e11cbff875fe8cb0f0248eada701fb2cb049bc3a8d9c0e933d30a86a252"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0001-hosted-machine-layer.patch",
+      "sha256": "3f848a5aee036ee3c7760da52d2415ba2415776aaea3fc12077b05c17b1d32c1"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0003-smp-timer-irq.patch",
+      "sha256": "1a267f3d69ec3d490f15a0bcf6312c1f8f51154cbecd7474c858251ffdbd9e7a"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0002-return-to-user-copyio.patch",
+      "sha256": "a19c862098f274ec7c3dffb936933c15ad56a2896db1e1560860b8b341699171"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0005-gpu-3d.patch",
+      "sha256": "14dd8a0bac92152eeff91c6c32e455b663aec049d8a07f90cc06e91dc7c993f1"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0006-lead-fixes.patch",
+      "sha256": "bb77aff0c5a85541f9da5f1637fd79a511e5ac573a2c463644f747f784cafa0a"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0004-root-mount-launchd.patch",
+      "sha256": "914a00dfd74481ce6d0264e926d0d519a50fa9386dac368ff6b52524d3eec38b"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0007-prelink-kext-start.patch",
+      "sha256": "b3887554cb88137532363a51ca44b6d4ffac6a315322389a8f87ff699f93e041"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0008-software-aes.patch",
+      "sha256": "27f02431a8955d6c08da8024864c33bda7ac3c75404088603114f385fc909f2f"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0009-debug-blocked-threads.patch",
+      "sha256": "5e8f740fa427025d3f9374b807c8dd006fce82ad2ad0c89bf93e52deec176216"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0010-aes-after-boot-manifest.patch",
+      "sha256": "d41fcfb7160b2c3709e5feb29d47bc3718575787c5c297042c3a0d17f31f4ab6"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0011-chosen-is-not-a-nub.patch",
+      "sha256": "ba074821a0fbbb7e3d260599d3c53c9ff8b8f9dc504a39004db4230010232845"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0012-first-start-diagnosis.patch",
+      "sha256": "40b2b493e3c0678bcabfd0f31bf65e0fc692d24c724420fa69d45eb0cbdcf140"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0013-shared-region-size.patch",
+      "sha256": "900106e1e3d95dd572ec8dc33ff74937294b340b90599846d7f042658982e861"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0014-parallel-code-hash.patch",
+      "sha256": "add4863c83adc210c5c40a1500f3a10801d449d10938a65101842276d601b051"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0015-fault-depth-per-thread.patch",
+      "sha256": "75f8d4f25e1ff24fd2cf3e9fbb8c6f945fad6fb163ecc406463851cf999523d8"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0016-nonstandard-cpu-topology.patch",
+      "sha256": "c3c8ef2c3402b5411471f97b6c344c580943506821fca8bb9e7d3aab549fc013"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0017-debugger-ack-timeout.patch",
+      "sha256": "1c897f1ce689b0ee3adaa9512917aea7a3ae55f8b7e60a713e8ea139a905762b"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0022-keystore.patch",
+      "sha256": "8e4a6a32b79cdf913ae66d8887486b1bf08ed548038eeab2b938f91c9e93c9fe"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0020-display.patch",
+      "sha256": "c68a55952fa53c31312579e158720cf336b4ce3dce2bbbcf676bf6d01142ae3b"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0023-user-return-console.patch",
+      "sha256": "23c545aa563899887b234f02e696e12b7070a895f6cc684928a663dec6e395c5"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0024-gpu-pool.patch",
+      "sha256": "4516dc496a68c8d2143984df006d49f731ce9bbc6cc7cc7017344dcb12a84262"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0025-text-fixup-once.patch",
+      "sha256": "79b8112100bf2e1c7f613f784bc47726af5f682a169a6792efea1a6e87da61cd"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0026-user-backtrace.patch",
+      "sha256": "65b635cc899559c70c179d82d2a724ccaf49a327e1437a673b1a526bf7a1bfbb"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0027-user-pac-off-narrow-host.patch",
+      "sha256": "4fc6a00c00c835334322efebc16ac1811cf94a4391e9c05e37f70a63970fe0d1"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0028-exception-text.patch",
+      "sha256": "ef1eb06e2c1660068d4742279ae1eb707fb1cc788c127c88af13f4d02a329c01"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0029-iokit-client-trace.patch",
+      "sha256": "7b60afe52d4c2a5d44bc50cbfadfe53eb8832e02eb63f097590274ebdde92c44"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0030-display-report.patch",
+      "sha256": "018d34d86b14f8dc9d3c7d57fa1921a2e270663bfb0726975acdac6317540332"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0031-gpu-addon-mount.patch",
+      "sha256": "6fc52b5d523c3aee2f09d2c1ab6cf27aaae83c036f2dc41960cd075921f02680"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0032-app-cryptex-authenticated.patch",
+      "sha256": "e42e52aa1a70cf622415af13db547096ff005decbf6bbfa1a5387bdb93917339"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0033-gpu-grant-decides.patch",
+      "sha256": "a95e848e3027061cebbaf209b0d08cf6c49693d2c617698e4224bb3a71eb06ec"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0034-syscall-failures.patch",
+      "sha256": "d9605babd3593f46d7711302d9c65b82ff63d143273c31ae01d784b8f7cc55d0"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0035-staged-apps-on.patch",
+      "sha256": "19560e955e3e68cfeab5efcf6e7185076a82217cf745c669ebc49443397f2436"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0036-icon-store-generation.patch",
+      "sha256": "d2fbdef2701bc05400fc760ea072f5cef939cae109b241a2af7cc90dc9eccb93"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0037-lsd-first-boot.patch",
+      "sha256": "bffe8963397204a932e3d71c532b3db0b874f73855299a7c66d84f1e9a90b927"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0038-proc-pid-declared.patch",
+      "sha256": "db677ed29ec28b0a852fcf17048a7064bc013449103448d83028c0ae0b926214"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0039-gpu-client-list-and-texts.patch",
+      "sha256": "c043c39e6ef65d63a2cd9d9d32ae2a3b7599dcec777e1f2267767b1c1bfe171f"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0040-idle-cache-flush-off.patch",
+      "sha256": "df491f7582db582b3e0cd2fd9ca76fc22d4d763601b106e5f5ad6d5f56c5cf2d"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0041-perf-report.patch",
+      "sha256": "6da23b92cc0e0ffbc0149ddd876daebd75e7c61f1b3d885307619b618dede7f0"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0042-iokit-busy-report.patch",
+      "sha256": "92a46a59559aae70c18bebbf50fe59f30c0757b4a2104074729ab0b997124ca6"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0043-ls-store-keep.patch",
+      "sha256": "5c88976c50263bb106080ae7550707246f1973095c5bd2bbbe6d9ebacff5bc82"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0044-enable-jobs.patch",
+      "sha256": "a39433b7f087b92aee839aa353284239c72e21e97888b84495e4a17af2ad07d5"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0045-tlb-lock-per-pmap.patch",
+      "sha256": "473de9e0dfd464b44f12675718c087e0098986633d8f62fde1783f4764464093"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0046-fault-around.patch",
+      "sha256": "7e31a65d2c983baa80017c4d570ccb2c0325fa745cf782d80d79bfc3bb4c7706"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0047-systemos-authenticated.patch",
+      "sha256": "902543aed8ca8957e2ad951609f280e11b90c9910681bea192a1c8e5aed8fe32"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0048-feature-flags-off.patch",
+      "sha256": "74f62fd3d1b19c39df474940cb3b0b79161b1e7d0a7e4d0596461d18a97072cf"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0049-wifi-association-event.patch",
+      "sha256": "611c3261b6cd1d739302ae5662059c9cf546ad9c94c671045cccf0925427e7e9"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0050-fault-around-once.patch",
+      "sha256": "24811cbeea502d7bebbe6c51f06deb7277e3389cb3073c6640e00b0708973362"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0051-kernel-task-cpu.patch",
+      "sha256": "0a7a12c1505f1c16e941d37280456e526b2766287835ea1fdfd70c279ca3503e"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0052-rt-computation-held.patch",
+      "sha256": "e8483c0d2e9b55e567a222ef2824beb0574ad3b848c9457f52a22a81c9c04750"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0053-disable-jobs.patch",
+      "sha256": "ed64bc07919a096d16b3d85b4aaacfc7ea5da2bff755e3451fb1cfc4036e9f34"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0056-camera-plugin-mount.patch",
+      "sha256": "6866c7dfb588e34a9d6eada93efab5cb39185c2463420ff9d7dc0fc3e3521a3c"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0057-swap-folder.patch",
+      "sha256": "c96915eefad654687b50a7a653e77359507a96f7acfe3fae0847559189ea2ea7"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0058-free-page-report.patch",
+      "sha256": "90b722cac92a65b4940c21e3b04984fb03b9a9e4af57b9c59f856fc44fa8f74f"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0060-ls-boot-state.patch",
+      "sha256": "53f5b6efdbdf436a93e01470aa13d9c34d40d9f136f6ffcc6247b5e1e8d9c3b2"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0061-ubt-count.patch",
+      "sha256": "6779c58062d9a5d7421b4250198f9f37f876ffe35c6d701f25b39d6f3f8ec4d6"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0062-iokit-hardware-probe-trace.patch",
+      "sha256": "756d5f936b950bd9c0a9ec2c06555987b4ea0e234185e825a48cecf94fa81e9f"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0066-free-page-runs.patch",
+      "sha256": "9d775b47ba263de15268d099b8adc5bc1fb37ab9373567be4a32f9497680f695"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0067-ram-fixed.patch",
+      "sha256": "6c17f57a3dba9f741995d067f5167755838d9d7e917b34a65477dd1ccae54a9b"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0068-hosted-ios16-registered-ports.patch",
+      "sha256": "62a4a520f5ebf72ec4f3901c1083ba2d930bada5794fef60771bd36da9fa6b9d"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0069-display-power-request.patch",
+      "sha256": "af4a10f0ecdf252a3b19fab3e0db70f4b9b5f7352822b1cfbbedb1d512cf373c"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0070-log-persist.patch",
+      "sha256": "e84eb5420c7e95e736b377e839b9a3e1c5a4fb755f6297dc11fa72fe21b293eb"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0071-cache-maintenance-fault-read.patch",
+      "sha256": "821062b532baa75065526cff7ae67655e6865fc5285877df618f0e7e1bd8835e"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0072-iomfb-ios16-swap-record.patch",
+      "sha256": "74b3299a0df22f55de14b531d081fb20051bfacb8796a92872d4c58ff846c044"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0073-mac-exec-label-report.patch",
+      "sha256": "043e658cf52837c06fc04a727439f490cb2edf24e5348704b6619b8afcb1acf6"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0074-hosted-shared-cache-volume.patch",
+      "sha256": "b711a56a2460b19fe9bb8813a78157fbbf42519da73de33d9053a292431a9600"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0075-host-overhead-per-cpu-stats-perf-hint.patch",
+      "sha256": "93b1f87508ae0f8b12a21d7bd8e00590c4a01a671afc6ddaea47c917883b8443"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0076-compressor-jetsam-report.patch",
+      "sha256": "8908b2f5486f3feae98eda359dc579f0ae93aff514adb2318a687616411865bc"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0077-hosted-ios16-bootstrap-replies.patch",
+      "sha256": "7e96a609c629dfee7a57b250b1b509d2eaf4ed61b85ae307319b3fada15d0a90"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0078-audio-tunings-haptics.patch",
+      "sha256": "8b73ccf85934f7e9a8ced3ca287b162c1299433e3941ead1125476658a7292e9"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0080-shared-region-protect.patch",
+      "sha256": "35c534d63daf1d20e02953f4a540b33dc7cc5d3713f7ad35e02f77a53edc6f32"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0081-irq-host-calls-rpc-stats.patch",
+      "sha256": "a7c92877b825057875990f78dbf8f6913b0788710c2217f053e2b25b5e874eac"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0082-dyld-rw-data-const.patch",
+      "sha256": "11a5e6d508ec1c398a15196b59fafb9f9b10f3b568174c6c2989df1c32ce8fcc"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0083-dictation-status-navd.patch",
+      "sha256": "89e3c78e06c5ca3964700650bd0362f47f592a8183e0d044a9741803e0651019"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0084-mobilegestalt-cache-identity.patch",
+      "sha256": "9a7e4836104f70a9680f5391b816ddc34fced2cb294ac03ee040b451618e58f2"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0085-edge-e-to-p-spill.patch",
+      "sha256": "4f1078e1f21f4d63244de4d617ad36b960ed68f2df7dcf7a2a493001b9e3f04d"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0086-audio-tunings-actuator-chain.patch",
+      "sha256": "58a3c7e166dc333190b46460aa90bf14619374f9458ad159fd45d9030422c14f"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0087-bluetoothd-hci-transport.patch",
+      "sha256": "b3e077547c80ff06a5c164aa518d846150143ab81dccf31d74ffd3df4cdfa0b7"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0088-cmcapture-model-folder.patch",
+      "sha256": "798c89502e35c45fb140655264632e80b5c0e51fab0ed1614a1e17e12f8e8b81"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0089-smp-scheduler-init-completed.patch",
+      "sha256": "9b3dbade7f90906b2f1e0a81b26c7bd9bae62ad4ad6bbb365dd5a19f79b0aba4"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0090-camera-plugin-boot-addon.patch",
+      "sha256": "d7ba221e5d0829e28f83065935b2fe59edebb3448ded174cafffe60c3e0dabfd"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0091-edge-no-pullback-ipi-counts.patch",
+      "sha256": "db7e4d749dff0a36072a20becf6a0c054923a9227019f8e1221583d0d9464bb9"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0092-enable-jobs-policy.patch",
+      "sha256": "2076c14a3c18de267bc6eb4c34f8b9681fca0d7bca1118a31de40ce92c10b355"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0093-telemetry-jobs-off.patch",
+      "sha256": "a6dd238e2fc695ba9380b0a1aa0c68bbec4b3822a82900e8ce4cbb99d9cf8897"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0094-osanalytics-agent-off.patch",
+      "sha256": "914dcbdaee8bfdf6ce0842e35cd1adba7288ba0c8d58a811592223e5a68849b3"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0095-thread-call-cpu.patch",
+      "sha256": "59f063737b53079cffab8d54273aa04ad53fbe2b7ee959753be56f8786f90e5a"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0096-telemetry-jobs-switch.patch",
+      "sha256": "fcf15f3e51efee15dbb7e03de4e9f4ad4175db720c01c861a57001bb26236446"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0097-wired-owners-pressure-order.patch",
+      "sha256": "ed6ccb5f97d7a448af4d2799d742fc9f03ef0e1107f5a48f37ca68a705a55589"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0098-disable-allowed.patch",
+      "sha256": "ebe5a6d5d91f3f2f2390d30ce461039ee33f6618443ad9cd9220bbd17945d676"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0100-kill-reason-line.patch",
+      "sha256": "df6844f81a029c8bcf2330feffd50fffe82d257a6d69d07d824b98699327efef"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0101-unmap-fanout.patch",
+      "sha256": "5afc2cc101b7ce83524ba07fc9696edf1d87590d734b7576be89ffd1335ae324"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0102-data-queue-head-dump.patch",
+      "sha256": "901ce7c898e7607f27d96f6a7b1340ae8b4279a905ec54c8189aa82d8d26088d"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0103-hid-digitizer-ios16.patch",
+      "sha256": "168282d25db41df1164e11536e79ac312151877e72d922ea5311b3c77b86ef34"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0104-entitlement-grant.patch",
+      "sha256": "8ec17ed41ea572e7851c69f278791c04b345f91cf88b1b4b032bd2676b2ef84f"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0105-ls-keep-plist.patch",
+      "sha256": "827268d4da741e7d5ba31b3fa59e8ac1594590b426b19dc1f05afd4f98350947"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0106-return-logd-flush.patch",
+      "sha256": "8b834e7be243854b43e2dcfdddb402333a77cb52d7c7372f1da80be16bc3ccaf"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0107-ios16-port-policy.patch",
+      "sha256": "c4a9b71b0fd258548aa3ceaf8597f0bac7c44cc58dc989609f0c50612a7a0c63"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0108-a56-gpu-plugin.patch",
+      "sha256": "cf41a5269dc4400f88072c6266304ca4a9517a3717242707e837e3b1f909e867"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0109-ios16-arm64-slices.patch",
+      "sha256": "ef8d8507ac489606a354ad5fd076a78548cf9cae4debb734736130924e0dadca"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0110-data-queue-shared-size.patch",
+      "sha256": "f3a6db5279c82837c7b66f34570b2232c18a968ff56476cf9cd9e96e44f25d3a"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0111-iogpu-role-client.patch",
+      "sha256": "40ea6be2c08caa5c4640646e786ca6b94856f7700503aa04b25381948621f9a8"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0112-display-trim-layers.patch",
+      "sha256": "9b0654ceff546bc5276d957330aea8d40c46a0eae63f2106ded4d6849d9e6cf2"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0113-necp-signing-identifier-retry.patch",
+      "sha256": "05ea8a879b17977456468a5a96fd387080987fe705387eaa302fd3498e347f3d"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0114-cpu-madvise-mach-diag.patch",
+      "sha256": "163982b40010fcbc8faa450b286a44c96f3505a3f6e4b5c19c011008c7791147"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/0115-cpufreq-classes.patch",
+      "sha256": "0b4d04d3531cc4f29909d151d496c86fbc2bc0cb3cf858f3b9a007b510b8d7e0"
+    },
+    {
+      "path": "kernel/patches/oneios-hosted/optional/original-corecrypto-only.patch",
+      "sha256": "af8a3a4d7b0b6700cdee3e980b5f83bcae19b1b1122d8bf00aa30a356eb397d8"
+    }
+  ],
+  "host": {
+    "os": "linux",
+    "compiler": "clang version 23.1.5",
+    "linker": "@(#)PROGRAM:ld  PROJECT:ld64-956.6"
+  },
+  "boot_verified": false
+}
