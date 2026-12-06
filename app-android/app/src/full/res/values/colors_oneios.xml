@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <color name="oneios_row_separator">#D9DBE3</color>
     <!-- Hardware checks (OneiosChecksActivity): a row's title, its verdict and the line between rows. -->
     <color name="oneios_check_title">#000000</color>
     <color name="oneios_check_pass">#1E8E3E</color>

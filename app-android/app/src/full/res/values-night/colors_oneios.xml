@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <color name="oneios_row_separator">#3A3A3E</color>
     <color name="oneios_check_title">#FAFAFA</color>
     <color name="oneios_check_pass">#5BD17B</color>
     <color name="oneios_check_fail">#FF6B60</color>

@@ -22,9 +22,10 @@ internal object PrebootCards {
         if (BuildConfig.APPLICATION_ID.endsWith(".oneios")) {
             if (title != null) parent.addView(TextView(ctx).apply {
                 text = title.uppercase()
-                textSize = 13f
+                textSize = 12f
+                letterSpacing = 0.055f
                 setTextColor(ctx.getColor(R.color.preboot_secondary))
-                setPadding(dp(this, 16), dp(this, 26), dp(this, 12), dp(this, 8))
+                setPadding(dp(this, 14), dp(this, 24), dp(this, 12), dp(this, 9))
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             })
             return LinearLayout(ctx).apply {
@@ -59,40 +60,42 @@ internal object PrebootCards {
     fun statusRow(card: LinearLayout, title: CharSequence, value: CharSequence, icon: Int, iconColor: Int): View {
         val ctx = card.context
         if (card.childCount > 0) card.addView(View(ctx).apply {
-            setBackgroundColor(0x3C3C434A)
-        }, LinearLayout.LayoutParams(-1, dp(card, 1)).apply { marginStart = dp(card, 58) })
+            setBackgroundColor(ctx.getColor(R.color.oneios_row_separator))
+        }, LinearLayout.LayoutParams(-1, dp(card, 1)).apply { marginStart = dp(card, 60) })
 
         val row = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = android.view.Gravity.CENTER_VERTICAL
-            minimumHeight = dp(this, 58)
-            setPadding(dp(this, 14), dp(this, 10), dp(this, 16), dp(this, 10))
+            minimumHeight = dp(this, 66)
+            setPadding(dp(this, 16), dp(this, 10), dp(this, 16), dp(this, 10))
         }
         row.addView(ImageView(ctx).apply {
             setImageResource(icon)
             imageTintList = ColorStateList.valueOf(Color.WHITE)
             background = GradientDrawable().apply {
                 setColor(iconColor)
-                cornerRadius = dp(row, 8).toFloat()
+                cornerRadius = dp(row, 10).toFloat()
             }
-            setPadding(dp(this, 6), dp(this, 6), dp(this, 6), dp(this, 6))
+            setPadding(dp(this, 7), dp(this, 7), dp(this, 7), dp(this, 7))
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        }, LinearLayout.LayoutParams(dp(row, 30), dp(row, 30)).apply { marginEnd = dp(row, 12) })
-        row.addView(TextView(ctx).apply {
-            text = title
-            textSize = 16f
-            setSingleLine(true)
-            ellipsize = android.text.TextUtils.TruncateAt.END
+        }, LinearLayout.LayoutParams(dp(row, 34), dp(row, 34)).apply { marginEnd = dp(row, 12) })
+        row.addView(LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(TextView(ctx).apply {
+                text = title
+                textSize = 16f
+                setSingleLine(true)
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            })
+            addView(TextView(ctx).apply {
+                text = value
+                textSize = 13f
+                setTextColor(ctx.getColor(R.color.preboot_secondary))
+                setSingleLine(true)
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                setPadding(0, dp(this, 2), 0, 0)
+            })
         }, LinearLayout.LayoutParams(0, -2, 1f))
-        row.addView(TextView(ctx).apply {
-            text = value
-            textSize = 14f
-            setTextColor(ctx.getColor(R.color.preboot_secondary))
-            gravity = android.view.Gravity.END
-            maxWidth = dp(row, 128)
-            setSingleLine(true)
-            ellipsize = android.text.TextUtils.TruncateAt.END
-        }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(row, 8) })
         card.addView(row, LinearLayout.LayoutParams(-1, -2))
         return row
     }
@@ -141,7 +144,7 @@ internal object PrebootCards {
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             })
             if (card.childCount > 0) card.addView(View(ctx).apply {
-                setBackgroundColor(if (ctx.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK == android.content.res.Configuration.UI_MODE_NIGHT_YES) 0xFF38383A.toInt() else 0xFFC6C6C8.toInt())
+                setBackgroundColor(ctx.getColor(R.color.oneios_row_separator))
             }, LinearLayout.LayoutParams(-1, dp(card, 1)).apply { marginStart = dp(card, 16) })
             card.addView(row, LinearLayout.LayoutParams(-1, -2))
             return row
