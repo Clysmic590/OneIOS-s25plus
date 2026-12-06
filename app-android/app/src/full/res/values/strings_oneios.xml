@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="oneios_manager_heading">OneiOS</string>
+    <string name="oneios_manager_subtitle">Your iOS 27 workspace</string>
     <!-- The iOS 27 (OneiOS) system (docs/oneios.md, "In the app"): its card on Choose a system, Set up iOS 27,
          its page, the Switch confirm and the switching screen. They follow the Android systems' screens and
          reuse their strings (setup_*, confirm_switch_*, home_sheet_*, last_*) where the words are the same.

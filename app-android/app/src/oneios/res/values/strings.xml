@@ -3,7 +3,6 @@
      com.fahadali.oneos.oneios, so its preferences, root grant and files are
      independent from the normal OneOS app. -->
 <resources>
-    <string name="oneios_manager_heading">OneiOS</string>
     <string name="app_name">OneiOS</string>
     <string name="onboarding_welcome">Welcome to OneiOS</string>
     <string name="home_subtitle">iOS-style system next to One UI</string>

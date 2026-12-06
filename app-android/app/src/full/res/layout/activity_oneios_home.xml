@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Main page of the separate OneiOS manager. Keep the existing status and
+     action IDs so the proven runtime/image controls remain the same. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/environment_window"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/preboot_page">
+
+    <dev.oneuiproject.oneui.layout.ToolbarLayout
+        android:id="@+id/environment_toolbar_layout"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        app:handleInsets="false"
+        app:expandable="false"
+        app:expanded="false"
+        app:mainRoundedCorners="top"
+        app:showNavButtonAsBack="false">
+        <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent">
+            <androidx.core.widget.NestedScrollView
+                android:id="@+id/environment_scroll"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:clipToPadding="false"
+                android:fillViewport="true">
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingHorizontal="16dp"
+                    android:paddingTop="22dp"
+                    android:paddingBottom="20dp">
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:paddingStart="8dp"
+                        android:text="@string/oneios_manager_heading"
+                        android:textColor="?android:attr/textColorPrimary"
+                        android:textSize="35sp"
+                        android:textStyle="bold" />
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:paddingStart="8dp"
+                        android:paddingBottom="18dp"
+                        android:text="@string/oneios_manager_subtitle"
+                        android:textColor="@color/preboot_secondary"
+                        android:textSize="15sp" />
+                    <include layout="@layout/environment_artwork"
+                        android:layout_width="match_parent"
+                        android:layout_height="280dp" />
+                    <androidx.appcompat.widget.AppCompatTextView
+                        android:id="@+id/environment_title"
+                        style="@style/OneOS.Setup.Title"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:visibility="gone" />
+                    <LinearLayout
+                        android:id="@+id/environment_cards"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="20dp"
+                        android:orientation="vertical" />
+                </LinearLayout>
+            </androidx.core.widget.NestedScrollView>
+        </FrameLayout>
+    </dev.oneuiproject.oneui.layout.ToolbarLayout>
+    <include layout="@layout/environment_action" />
+</FrameLayout>

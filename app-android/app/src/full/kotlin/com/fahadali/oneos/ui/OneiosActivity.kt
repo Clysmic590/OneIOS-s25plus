@@ -13,6 +13,7 @@ import android.widget.TextView
 import androidx.appcompat.widget.Toolbar
 import androidx.core.widget.NestedScrollView
 import com.fahadali.oneos.R
+import com.fahadali.oneos.BuildConfig
 import com.fahadali.oneos.core.model.Level
 import com.fahadali.oneos.core.model.OneiosFix
 import com.fahadali.oneos.core.model.OneiosKind
@@ -41,7 +42,8 @@ class OneiosActivity : EdgeToEdgeActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         picker = OneiosPicker(this, savedInstanceState)
-        setContentView(R.layout.activity_environment)
+        val oneiosManager = BuildConfig.APPLICATION_ID.endsWith(".oneios")
+        setContentView(if (oneiosManager) R.layout.activity_oneios_home else R.layout.activity_environment)
         actionTextColors = findViewById<Button>(R.id.environment_boot).textColors
         val nativeToolbar = findViewById<dev.oneuiproject.oneui.layout.ToolbarLayout>(R.id.environment_toolbar_layout)
         if (nativeToolbar != null) {
@@ -58,16 +60,22 @@ class OneiosActivity : EdgeToEdgeActivity() {
                 fillHorizontalPadding = false
             }
             nativeToolbar.findViewById<View>(dev.oneuiproject.oneui.design.R.id.tbl_bottom_corners).visibility = View.GONE
-            nativeToolbar.setTitle(getString(R.string.oneios_title))
+            nativeToolbar.setTitle(getString(if (oneiosManager) R.string.app_name else R.string.oneios_title))
+            if (oneiosManager) nativeToolbar.showNavigationButtonAsBack = false
         } else findViewById<View>(R.id.environment_window).setOnApplyWindowInsetsListener { root, insets ->
             val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
             root.setPadding(bars.left, bars.top, bars.right, bars.bottom)
             insets
         }
         toolbar().apply {
-            setNavigationIcon(Icons.drawable.ic_oui_back)
-            setNavigationContentDescription(androidx.appcompat.R.string.abc_action_bar_up_description)
-            setNavigationOnClickListener { onBackPressedDispatcher.onBackPressed() }
+            if (oneiosManager) {
+                navigationIcon = null
+                setNavigationOnClickListener(null)
+            } else {
+                setNavigationIcon(Icons.drawable.ic_oui_back)
+                setNavigationContentDescription(androidx.appcompat.R.string.abc_action_bar_up_description)
+                setNavigationOnClickListener { onBackPressedDispatcher.onBackPressed() }
+            }
         }
         val scroll = findViewById<NestedScrollView>(R.id.environment_scroll)
         scroll.apply {
