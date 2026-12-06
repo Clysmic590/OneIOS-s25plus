@@ -4,6 +4,7 @@ import android.content.Intent
 import android.view.Menu
 import android.view.MenuItem
 import com.fahadali.oneos.R
+import com.fahadali.oneos.BuildConfig
 import dev.oneuiproject.oneui.R as OuiIcons
 import dev.oneuiproject.oneui.ktx.startPopOverActivity
 import dev.oneuiproject.oneui.popover.PopOverOptions
@@ -15,9 +16,14 @@ class LauncherActivity : SystemsActivity() {
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
         super.onCreate(savedInstanceState)
         toolbarLayout.toolbar.apply {
-            setLogo(R.drawable.toolbar_brand_logo)
-            logoDescription = getString(R.string.app_name)
-            titleMarginStart = (12 * resources.displayMetrics.density).toInt()
+            if (BuildConfig.APPLICATION_ID.endsWith(".oneios")) {
+                setLogo(null)
+                titleMarginStart = 0
+            } else {
+                setLogo(R.drawable.toolbar_brand_logo)
+                logoDescription = getString(R.string.app_name)
+                titleMarginStart = (12 * resources.displayMetrics.density).toInt()
+            }
         }
     }
     override val showBack = false

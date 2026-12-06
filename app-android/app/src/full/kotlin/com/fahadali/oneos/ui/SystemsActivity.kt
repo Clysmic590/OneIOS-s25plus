@@ -478,7 +478,7 @@ class SystemsFragment : Fragment() {
         currentEntries = entries
         val state = if (revealed) carousel.layoutManager?.onSaveInstanceState() else null
         carousel.adapter = object : androidx.recyclerview.widget.RecyclerView.Adapter<CarouselHolder>() {
-            override fun getItemCount() = Int.MAX_VALUE
+            override fun getItemCount() = if (entries.size == 1) 1 else Int.MAX_VALUE
             override fun onCreateViewHolder(parent: ViewGroup, type: Int): CarouselHolder =
                 CarouselHolder(android.widget.FrameLayout(parent.context))
             override fun onBindViewHolder(holder: CarouselHolder, position: Int) {
@@ -504,7 +504,7 @@ class SystemsFragment : Fragment() {
             initialDraw?.let { carousel.viewTreeObserver.removeOnPreDrawListener(it) }
             val family = CarouselSelection.family(ctx)
             val selected = entries.indexOfFirst { it.image?.family == family }.takeIf { it >= 0 } ?: 2
-            val target = Int.MAX_VALUE / 2 - (Int.MAX_VALUE / 2 % entries.size) + selected
+            val target = if (entries.size == 1) 0 else Int.MAX_VALUE / 2 - (Int.MAX_VALUE / 2 % entries.size) + selected
             initialDraw = object : android.view.ViewTreeObserver.OnPreDrawListener {
                 override fun onPreDraw(): Boolean {
                     val manager = carousel.layoutManager as? androidx.recyclerview.widget.LinearLayoutManager ?: return true
