@@ -38,7 +38,7 @@ index 8bfdb93..e12d88e 100644
    if (c->gpu_priority < 0) c->gpu_priority = from_image.gpu_priority < 0 ? 1 : from_image.gpu_priority;
    if (c->spin_task < 0) c->spin_task = from_image.spin_task;
    if (c->map_defer < 0) c->map_defer = from_image.map_defer;
-@@ -315,6 +333,69 @@ int xh_config_finish(xh_config *c)
+@@ -315,6 +333,70 @@ int xh_config_finish(xh_config *c)
      strcpy(c->boot_args, "debug=0x14e serial=3 -v kt_fixed_zones=120 -no_slto_panic ml-timeout-lock-panic-scale=40 tlto_us=0 "
             "sheng-smp=1 armcpu-self-ipi=1 armcpu-spi-ipi=1 use_contiguous_hint=0 interrupt-masked-debug-mode=0 "
             "sched_preemption_disable_debug_mode=0 wdt=-1 native-source-storage=1 vgpu-3d=1 droidvm-gpu-metal=1");
@@ -82,9 +82,10 @@ index 8bfdb93..e12d88e 100644
 +    if (s25 && !getenv("ONEIOS_AUDIO_LINGER_S") && !setenv("ONEIOS_AUDIO_LINGER_S", "3", 0))
 +      fprintf(stderr, "xnuhost: Galaxy S25 speaker closes after 3 s of silence (%s)\n", model);
 +    if (plus) {
-+      // Keep Android headroom for the GPU driver, compositor and thermal services. The older 6.5 GiB profile
-+      // pushed this device into host swap and made the SoC heat up, after which frame pacing collapsed. About 6.2 GiB
-+      // keeps more guest headroom than 6 GiB while preserving a useful Android safety margin.
++      // Keep this safety boundary in xnuhost: the old 6.5 GiB profile left too little Android headroom and caused
++      // host swap and thermal frame-time spikes. The 6.2 GiB profile preserves more guest memory without overcommit.
++      // The fit bound still protects Android's way back on the S25+ host.
++      // Android keeps the GPU, compositor and thermal services outside the guest allocation.
 +      if (c->ram_bytes == 0 && (c->ram_percent < 0 || c->ram_percent == 45 || c->ram_percent == 48 ||
 +                                c->ram_percent == 56 || c->ram_percent == 60 || c->ram_percent > 58))
 +        c->ram_percent = 58;

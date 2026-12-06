@@ -25,14 +25,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Check out OneiOS source
-        uses: actions/checkout@v4
-        with:
-          repository: akshaynexus/OneiOS
-          ref: 7b81012615f2278460ffa3996aa56d6889277095
-          path: source
-          fetch-depth: 1
-      - name: Apply S25 runtime patches
         run: |
+          git clone https://github.com/akshaynexus/OneiOS.git source
+          git -C source checkout 7b81012615f2278460ffa3996aa56d6889277095
           sed -i 's/\r$//' patches/s25-plus-runtime.patch patches/s25-family-battery-0.1.56.patch patches/s25-imageset-api-0.1.56.patch patches/s25-memory-0.1.68.patch patches/s25-gpu-sync-0.1.70.patch patches/s25-gestures-0.1.72.patch patches/s25-custom-display.patch patches/s25-local-tuning.patch
           # The battery patch below carries the final complete versions of these two files.
           # Exclude their older copies from the broad runtime patch instead of applying overlapping diffs twice.
@@ -42,13 +37,13 @@ jobs:
             ../patches/s25-plus-runtime.patch
           git -C source apply ../patches/s25-imageset-api-0.1.56.patch
           git -C source apply ../patches/s25-family-battery-0.1.56.patch
+          git -C source apply ../patches/s25-memory-0.1.68.patch
           git -C source apply ../patches/s25-gpu-sync-0.1.70.patch
           git -C source apply ../patches/s25-gestures-0.1.72.patch
           git -C source apply ../patches/s25-custom-display.patch
           git -C source apply ../patches/s25-local-tuning.patch
           grep -q 'kEdgeBottom=96' source/tools/oneios-tool/crates/oneios-kernel/src/staged/hid.rs
       - name: Check out the source of the previously bundled kernel
-        if: ${{ false }}
         uses: actions/checkout@v4
         with:
           repository: akshaynexus/OneiOS
@@ -74,7 +69,6 @@ jobs:
           sudo apt-get install -y --no-install-recommends "${packages[@]}"
           echo /usr/lib/llvm-23/bin >> "$GITHUB_PATH"
       - name: Build the patched hosted kernel for iOS 27.0.1
-        if: ${{ false }}
         working-directory: kernel-source
         run: |
           git apply ../patches/s25-gestures-0.1.72.patch
@@ -122,12 +116,6 @@ jobs:
           test -s "$kdir/xnu.macho"
           jq -e '.releasable and .hosted and .profile == "ios-27.0.1-24A446"' "$kdir/xnu.macho.build.json"
           echo "KERNEL_DIR=$PWD/$kdir" >> "$GITHUB_ENV"
-      - name: Use validated hosted kernel fallback
-        run: |
-          test -s prebuilt-kernel/xnu.macho
-          test -s prebuilt-kernel/xnu.macho.build.json
-          jq -e '.releasable and .hosted and .profile == "ios-27.0.1-24A446"' prebuilt-kernel/xnu.macho.build.json
-          echo "KERNEL_DIR=$GITHUB_WORKSPACE/prebuilt-kernel" >> "$GITHUB_ENV"
       - name: Fetch format-2 oneios-tool
         working-directory: source
         env:
