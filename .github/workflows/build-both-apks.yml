@@ -41,6 +41,13 @@ jobs:
           name: gradle-build-diagnostics
           path: gradle-build.log
           if-no-files-found: ignore
+      - name: Show Gradle diagnostics in summary
+        if: always()
+        run: |
+          if [ -f gradle-build.log ]; then
+            echo '### Gradle output (tail)' >> "$GITHUB_STEP_SUMMARY"
+            tail -n 240 gradle-build.log >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Collect APKs
         run: |
           set -euo pipefail
