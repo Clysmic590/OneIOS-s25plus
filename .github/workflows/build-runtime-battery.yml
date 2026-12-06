@@ -145,7 +145,7 @@ jobs:
           zstd -dc out/release/oneios-runtime-$VERSION-arm64.tar.zst | tar -x -C "$d"
           strings "$d/bin/xnuhost" | grep -q 'drm2kgsl on'
           strings "$d/bin/xnuhost" | grep -q 'speaker closes after 3 s of silence'
-          strings "$d/bin/xnuhost" | grep -q 'automatic RAM at most 56%% (6 GiB here)'
+          strings "$d/bin/xnuhost" | grep -q 'automatic RAM at most 58%% (about 6.2 GiB here)'
           strings "$d/bin/xnuhost" | grep -q 'compositor waits for unfinished Metal surfaces'
           test -s "$d/kernel/xnu.macho"
           test -s "$d/kernel/xnu.macho.build.json"
