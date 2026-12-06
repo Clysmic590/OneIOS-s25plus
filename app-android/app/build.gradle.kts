@@ -410,6 +410,11 @@ val releaseKeys: Properties? =
     File(System.getProperty("user.home"), ".oneos-release/keystore.properties").takeIf { it.isFile }?.let { f ->
         Properties().apply { f.inputStream().use(::load) }
     }
+// The separately installed OneiOS manager needs a stable signing certificate.
+// A CI runner's default debug keystore changes on every run, making APK updates
+// look corrupt to Android. The private key is supplied by GitHub Actions secrets.
+val oneiosSigningFile = System.getenv("ONEIOS_SIGNING_KEYSTORE")?.let(::File)?.takeIf { it.isFile }
+val oneiosSigningPassword = System.getenv("ONEIOS_SIGNING_PASSWORD")?.takeIf { it.isNotBlank() }
 val oneiosDiagnosticsApk = providers.gradleProperty("oneiosDiagnostics").orNull == "true"
 
 android {
@@ -626,6 +631,14 @@ android {
                 keyPassword = releaseKeys.getProperty("keyPassword")
             }
         }
+        if (oneiosSigningFile != null && oneiosSigningPassword != null) {
+            create("oneiosStable") {
+                storeFile = oneiosSigningFile
+                storePassword = oneiosSigningPassword
+                keyAlias = "oneios"
+                keyPassword = oneiosSigningPassword
+            }
+        }
     }
 
     buildTypes {
@@ -639,9 +652,10 @@ android {
         // switcher and runtime code, but has its own Android package/data space
         // so it can be installed beside the normal OneOS app.
         create("oneios") {
-            // Debug-signing keeps CI and tester builds installable without the
-            // private OneOS release keystore; the package ID remains separate.
+            // CI uses its persistent OneiOS key so subsequent builds update in
+            // place. Local builds without that key retain the debug fallback.
             initWith(getByName("debug"))
+            signingConfig = signingConfigs.findByName("oneiosStable") ?: signingConfigs.getByName("debug")
             applicationIdSuffix = ".oneios"
             versionNameSuffix = "-oneios"
             matchingFallbacks += listOf("debug")

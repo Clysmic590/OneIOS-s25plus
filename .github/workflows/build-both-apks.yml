@@ -36,7 +36,17 @@ jobs:
           bash ./scripts/build-guest-manager.sh --debug
       - name: Build both installable app variants
         working-directory: app-android
+        env:
+          ONEIOS_SIGNING_KEYSTORE_B64: ${{ secrets.ONEIOS_SIGNING_KEYSTORE_B64 }}
+          ONEIOS_SIGNING_PASSWORD: ${{ secrets.ONEIOS_SIGNING_PASSWORD }}
         run: |
+          if [ -n "$ONEIOS_SIGNING_KEYSTORE_B64" ] && [ -n "$ONEIOS_SIGNING_PASSWORD" ]; then
+            printf '%s' "$ONEIOS_SIGNING_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/oneios-signing.jks"
+            export ONEIOS_SIGNING_KEYSTORE="$RUNNER_TEMP/oneios-signing.jks"
+          else
+            echo '::warning::OneiOS signing secrets are absent; this APK uses the temporary CI debug key and cannot update older builds in place.'
+          fi
+          unset ONEIOS_SIGNING_KEYSTORE_B64
           sed -i 's/\r$//' ./gradlew
           export JAVA_HOME="${JAVA_HOME_21_X64:-$JAVA_HOME}"
           set -o pipefail
@@ -64,5 +74,11 @@ jobs:
         with:
           name: oneos-and-oneios-apks
           path: '*.apk'
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: oneios-manager-apk
+          path: app-full-oneios.apk
           if-no-files-found: error
           retention-days: 14
