@@ -9,15 +9,12 @@
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@drawable/oneios_action_glass"
-        android:padding="7dp"
         android:elevation="12dp">
         <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/environment_boot"
             android:layout_width="match_parent"
             android:layout_height="54dp"
-            android:background="@drawable/oneos_button_primary_bg"
-            android:backgroundTint="@color/preboot_primary"
+            android:background="@drawable/oneios_action_glass"
             android:fontFamily="sans-serif-medium"
             android:textAllCaps="false"
             android:textColor="@android:color/white"
