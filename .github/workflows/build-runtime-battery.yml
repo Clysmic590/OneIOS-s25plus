@@ -26,8 +26,16 @@ jobs:
       - uses: actions/checkout@v4
       - name: Check out OneiOS source
         run: |
-          git clone https://github.com/akshaynexus/OneiOS.git source
-          git -C source checkout 7b81012615f2278460ffa3996aa56d6889277095
+          for attempt in 1 2 3; do
+            rm -rf source
+            if git clone --filter=blob:none https://github.com/akshaynexus/OneiOS.git source &&
+               git -C source fetch --no-tags origin 7b81012615f2278460ffa3996aa56d6889277095 &&
+               git -C source checkout --detach 7b81012615f2278460ffa3996aa56d6889277095; then
+              break
+            fi
+            test "$attempt" -eq 3 && exit 1
+            sleep 10
+          done
           sed -i 's/\r$//' patches/s25-plus-runtime.patch patches/s25-family-battery-0.1.56.patch patches/s25-imageset-api-0.1.56.patch patches/s25-memory-0.1.68.patch patches/s25-gpu-sync-0.1.70.patch patches/s25-gestures-0.1.72.patch patches/s25-custom-display.patch patches/s25-local-tuning.patch
           # The battery patch below carries the final complete versions of these two files.
           # Exclude their older copies from the broad runtime patch instead of applying overlapping diffs twice.
