@@ -55,6 +55,47 @@ internal object PrebootCards {
             if (title == null && gap) (layoutParams as ViewGroup.MarginLayoutParams).topMargin = dp(this, 20)
         }
     }
+    /** Compact status line used by the OneiOS manager's first group. */
+    fun statusRow(card: LinearLayout, title: CharSequence, value: CharSequence, icon: Int, iconColor: Int): View {
+        val ctx = card.context
+        if (card.childCount > 0) card.addView(View(ctx).apply {
+            setBackgroundColor(0x3C3C434A)
+        }, LinearLayout.LayoutParams(-1, dp(card, 1)).apply { marginStart = dp(card, 58) })
+
+        val row = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            minimumHeight = dp(this, 58)
+            setPadding(dp(this, 14), dp(this, 10), dp(this, 16), dp(this, 10))
+        }
+        row.addView(ImageView(ctx).apply {
+            setImageResource(icon)
+            imageTintList = ColorStateList.valueOf(Color.WHITE)
+            background = GradientDrawable().apply {
+                setColor(iconColor)
+                cornerRadius = dp(row, 8).toFloat()
+            }
+            setPadding(dp(this, 6), dp(this, 6), dp(this, 6), dp(this, 6))
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }, LinearLayout.LayoutParams(dp(row, 30), dp(row, 30)).apply { marginEnd = dp(row, 12) })
+        row.addView(TextView(ctx).apply {
+            text = title
+            textSize = 16f
+            setSingleLine(true)
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        row.addView(TextView(ctx).apply {
+            text = value
+            textSize = 14f
+            setTextColor(ctx.getColor(R.color.preboot_secondary))
+            gravity = android.view.Gravity.END
+            maxWidth = dp(row, 128)
+            setSingleLine(true)
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(row, 8) })
+        card.addView(row, LinearLayout.LayoutParams(-1, -2))
+        return row
+    }
     fun row(card: LinearLayout, title: CharSequence, summary: CharSequence? = null, chevron: Boolean = false,
         enabled: Boolean = true, icon: Int = 0, onClick: ((View) -> Unit)? = null): View {
         if (BuildConfig.APPLICATION_ID.endsWith(".oneios")) {
