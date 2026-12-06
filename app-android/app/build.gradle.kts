@@ -639,10 +639,12 @@ android {
         // switcher and runtime code, but has its own Android package/data space
         // so it can be installed beside the normal OneOS app.
         create("oneios") {
-            initWith(getByName("release"))
+            // Debug-signing keeps CI and tester builds installable without the
+            // private OneOS release keystore; the package ID remains separate.
+            initWith(getByName("debug"))
             applicationIdSuffix = ".oneios"
             versionNameSuffix = "-oneios"
-            matchingFallbacks += listOf("release")
+            matchingFallbacks += listOf("debug")
         }
     }
 
@@ -668,7 +670,7 @@ kotlin {
 
 // A release without the key would be an unsigned APK: refuse instead (both editions).
 tasks.matching {
-    it.name == "packageFullRelease" || it.name == "packageFullOneios" || it.name == "packageProbeRelease"
+    it.name == "packageFullRelease" || it.name == "packageProbeRelease"
 }.configureEach {
     val hasKey = releaseKeys != null
     doFirst {
