@@ -57,21 +57,9 @@
                 android:layout_marginTop="18dp"
                 android:background="@drawable/oneios_hero"
                 android:clipToOutline="true">
-                <View
-                    android:layout_width="208dp"
-                    android:layout_height="208dp"
-                    android:layout_gravity="right|top"
-                    android:layout_marginTop="-94dp"
-                    android:layout_marginRight="-56dp"
-                    android:background="@drawable/oneios_hero_orbit"
-                    android:importantForAccessibility="no" />
-                <View
-                    android:layout_width="146dp"
-                    android:layout_height="146dp"
-                    android:layout_gravity="right|bottom"
-                    android:layout_marginRight="42dp"
-                    android:layout_marginBottom="-96dp"
-                    android:background="@drawable/oneios_hero_orbit"
+                <com.fahadali.oneos.ui.OneiosHeroBackdrop
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
                     android:importantForAccessibility="no" />
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -83,15 +71,6 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="ONEIOS  /  GALAXY"
-                        android:textColor="@color/oneios_hero_caption"
-                        android:textSize="12sp"
-                        android:letterSpacing="0.15"
-                        android:fontFamily="sans-serif-medium" />
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="11dp"
                         android:text="iOS 27"
                         android:textColor="@color/oneios_hero_text"
                         android:textSize="54sp"
