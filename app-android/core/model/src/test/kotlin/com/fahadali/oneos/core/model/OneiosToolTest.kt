@@ -12,6 +12,12 @@ import org.junit.Test
  */
 class OneiosToolTest {
     @Test
+    fun anOverflowedProtocolNumberCannotImpersonateProtocolOne() {
+        val hello = OneiosTool.parse("""{"ev":"hello","proto":4294967297,"cmds":[]}""") as OneiosTool.Event.Hello
+        assertEquals(0, hello.protocol)
+    }
+
+    @Test
     fun aRequestIsOneLineOfJsonWithTheCommandsKeysAtTheTop() {
         val line = OneiosTool.request("3", "apfs-copy", linkedMapOf("image" to "/data/local/tmp/oneios/image/os.img", "src" to "/a \"b\"\n", "jobs" to 4, "resume" to true, "only" to listOf("kernelcache", "os"), "x" to null))
         assertTrue(line.endsWith("\n"))

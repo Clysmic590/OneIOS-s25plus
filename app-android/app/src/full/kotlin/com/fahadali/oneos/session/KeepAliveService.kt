@@ -23,7 +23,8 @@ import com.fahadali.oneos.R
  */
 abstract class KeepAliveService : Service() {
     /** What the notification shows; [key] changing (a new step) updates it at once. */
-    data class Show(val busy: Boolean, val key: Any?, val title: String, val text: String, val fraction: Float?)
+    data class Show(val busy: Boolean, val key: Any?, val title: String, val text: String, val fraction: Float?,
+        val keepAwake: Boolean = busy)
 
     protected abstract val notificationId: Int
 
@@ -34,8 +35,8 @@ abstract class KeepAliveService : Service() {
     protected abstract fun screen(): Intent
 
     /**
-     * Also keep the CPU awake while busy, so the job goes on with the screen off. Only while busy, and
-     * never longer than [WAKE_MAX_MS].
+     * Keep the CPU awake only while the job reports active work, so it can continue
+     * with the screen off. Paused jobs keep the service but release the wake lock.
      */
     protected open val keepCpuAwake: Boolean = false
 
@@ -52,16 +53,9 @@ abstract class KeepAliveService : Service() {
         observe { first = it }.invoke()
         runCatching { startForeground(notificationId, notification(first!!), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) }
             .onFailure { stopSelf(); return START_NOT_STICKY }
-        if (keepCpuAwake && wake == null) {
-            wake = runCatching {
-                getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "oneos:job").apply {
-                    setReferenceCounted(false)
-                    acquire(WAKE_MAX_MS)
-                }
-            }.getOrNull()
-        }
         if (unsubscribe == null) {
             unsubscribe = observe { s ->
+                if (keepCpuAwake) setCpuAwake(s.busy && s.keepAwake)
                 if (!s.busy) {
                     end()
                     return@observe
@@ -87,6 +81,17 @@ abstract class KeepAliveService : Service() {
     private fun release() {
         runCatching { wake?.takeIf { it.isHeld }?.release() }
         wake = null
+    }
+
+    private fun setCpuAwake(needed: Boolean) {
+        if (!needed) { release(); return }
+        if (wake?.isHeld == true) return
+        wake = runCatching {
+            getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "oneos:job").apply {
+                setReferenceCounted(false)
+                acquire(WAKE_MAX_MS)
+            }
+        }.getOrNull()
     }
 
     /**
@@ -134,9 +139,10 @@ abstract class KeepAliveService : Service() {
             }
         }
 
-        /** Started with the job (from the screen the user tapped); the job runs without it if Android refuses. */
-        fun start(ctx: Context, service: Class<out KeepAliveService>) {
-            runCatching { ctx.applicationContext.startForegroundService(Intent(ctx.applicationContext, service)) }
+        /** The caller decides whether a long job can proceed if Android refuses its foreground service. */
+        fun start(ctx: Context, service: Class<out KeepAliveService>): Result<Unit> = runCatching {
+            ctx.applicationContext.startForegroundService(Intent(ctx.applicationContext, service))
+            Unit
         }
     }
 }

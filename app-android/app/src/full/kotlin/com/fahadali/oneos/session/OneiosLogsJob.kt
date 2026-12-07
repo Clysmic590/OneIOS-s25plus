@@ -174,7 +174,9 @@ object OneiosLogsJob : BackgroundJob<OneiosLogsJob.State>(State(), "oneos-oneios
             val (c, problem) = chunk(app, id, if (o.start < 0) 0 else o.start, if (o.start < 0) OneiosLogs.FIRST_CHUNK else OneiosLogs.CHUNK_MAX)
             val now = mine() ?: return
             if (c == null) {
-                update(state.copy(open = now.copy(loading = false, problem = problem)))
+                val summary = if (session && now.lines.isNotEmpty())
+                    OneiosLogs.summarize(now.lines, complete = now.start == 0L, returned = returned) else now.summary
+                update(state.copy(open = now.copy(loading = false, problem = problem, summary = summary)))
                 return
             }
             read += c.end - c.start
@@ -185,13 +187,18 @@ object OneiosLogsJob : BackgroundJob<OneiosLogsJob.State>(State(), "oneos-oneios
                 state.copy(
                     open = now.copy(
                         size = c.size, start = start, lines = lines, problem = null,
-                        summary = if (session) OneiosLogs.summarize(lines, complete = start == 0L, returned = returned) else null,
+                        // Summarize once after this batch; rescanning all loaded lines for every chunk
+                        // makes opening a long session log progressively slower.
+                        summary = now.summary,
                     ),
                 ),
             )
             if (lines.size >= MAX_SHOWN_LINES) break
         }
-        mine()?.let { update(state.copy(open = it.copy(loading = false))) }
+        mine()?.let {
+            val summary = if (session) OneiosLogs.summarize(it.lines, complete = it.start == 0L, returned = returned) else null
+            update(state.copy(open = it.copy(loading = false, summary = summary)))
+        }
     }
 
     /** What return.log says of the return that ended [file]'s session; its end is enough (the last returns). */

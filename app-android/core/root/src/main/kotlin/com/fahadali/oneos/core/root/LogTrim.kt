@@ -38,6 +38,23 @@ object LogTrim {
     const val BEFORE_END = 2 * 60L
     const val AFTER_END = 30L
     const val TRIM_NOTE = "trim.txt"
+    private const val MAX_AUTO_RETURN_BYTES = 2 * 1024 * 1024
+
+    /** A damaged or oversized log entry must not make report preparation exhaust app memory. */
+    private fun autoReturnText(zip: ZipFile, entry: ZipEntry): String? {
+        if (entry.size > MAX_AUTO_RETURN_BYTES) return null
+        return zip.getInputStream(entry).use { input ->
+            val bytes = ByteArray(MAX_AUTO_RETURN_BYTES + 1)
+            var used = 0
+            while (used < bytes.size) {
+                val count = input.read(bytes, used, bytes.size - used)
+                if (count < 0) break
+                if (count == 0) return null
+                used += count
+            }
+            if (used > MAX_AUTO_RETURN_BYTES) null else String(bytes, 0, used, Charsets.UTF_8)
+        }
+    }
 
     data class Window(val from: LocalDateTime, val to: LocalDateTime) {
         operator fun contains(t: LocalDateTime): Boolean = !t.isBefore(from) && !t.isAfter(to)
@@ -105,7 +122,7 @@ object LogTrim {
     fun shorten(full: File, out: File): Boolean {
         ZipFile(full).use { z ->
             val entries = z.entries().toList().filter { !it.isDirectory }
-            val auto = entries.firstOrNull { it.name.endsWith("_auto_return.log") }?.let { e -> z.getInputStream(e).bufferedReader().readText() } ?: return false
+            val auto = entries.firstOrNull { it.name.endsWith("_auto_return.log") }?.let { autoReturnText(z, it) } ?: return false
             val capture = entries.filter { isCapture(it.name) }
             // The newest line in the capture: the end when no return was logged.
             val header = HEADER.find(ReturnOutcomes.lastBlock(auto, "=== OneOS session ").firstOrNull().orEmpty()) ?: return false

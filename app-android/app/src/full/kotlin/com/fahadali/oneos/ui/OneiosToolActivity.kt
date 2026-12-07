@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
-import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -27,6 +26,12 @@ import dev.oneuiproject.oneui.layout.ToolbarLayout
  */
 class OneiosToolActivity : EdgeToEdgeActivity() {
     private var unsubscribe: (() -> Unit)? = null
+    private var redrawPending = false
+    private var lastImmediateKey: List<Any?>? = null
+    private val deferredRedraw = Runnable {
+        redrawPending = false
+        if (!isDestroyed && !isFinishing) render()
+    }
     private val exportFailure = registerForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
         if (uri != null) {
             val app = applicationContext
@@ -59,14 +64,35 @@ class OneiosToolActivity : EdgeToEdgeActivity() {
 
     override fun onStart() {
         super.onStart()
+        lastImmediateKey = null
         // Rebuild the rows only when a step, the end, the progress line or the output changes.
         unsubscribe = OneiosToolJob.observeBy({ s ->
             listOf(s.flow, s.request, s.starting, s.stopping, s.problem, s.results.size, s.view.steps, s.view.end, s.view.progressLine, s.view.paused,
                 s.view.held, s.view.netWaiting, s.view.note, s.pausedByUser, s.noNetwork, s.canPause, s.view.lines.size, s.view.rows.size)
-        }) { render() }
+        }) { s ->
+            // Progress and output can change many times a second. Rebuilding every card for
+            // each line does extra work on the UI thread and can interrupt a tap on Pause.
+            val immediateKey: List<Any?> = listOf(
+                s.flow, s.request, s.starting, s.stopping, s.problem, s.view.end,
+                s.view.steps.map { it.id to it.state }, s.results.size, s.refusals.size,
+                s.pausedByUser, s.noNetwork, s.canPause, s.view.held, s.view.netWaiting,
+            )
+            val scroll = findViewById<View>(R.id.oneios_logs_scroll)
+            if (immediateKey != lastImmediateKey || !s.busy) {
+                lastImmediateKey = immediateKey
+                scroll.removeCallbacks(deferredRedraw)
+                redrawPending = false
+                render()
+            } else if (!redrawPending) {
+                redrawPending = true
+                scroll.postDelayed(deferredRedraw, 500)
+            }
+        }
     }
 
     override fun onStop() {
+        findViewById<View>(R.id.oneios_logs_scroll).removeCallbacks(deferredRedraw)
+        redrawPending = false
         unsubscribe?.invoke()
         unsubscribe = null
         super.onStop()
@@ -98,8 +124,6 @@ class OneiosToolActivity : EdgeToEdgeActivity() {
     private fun render() {
         val s = OneiosToolJob.state
         findViewById<ToolbarLayout>(R.id.oneios_logs_toolbar).setTitle(title(s.last))
-        // The screen stays on while the tool works, as during an import.
-        if (s.busy) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val list = findViewById<LinearLayout>(R.id.oneios_logs_list)
         val scroll = findViewById<NestedScrollView>(R.id.oneios_logs_scroll)
         val at = scroll.scrollY

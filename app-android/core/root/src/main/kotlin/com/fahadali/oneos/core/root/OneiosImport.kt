@@ -15,6 +15,7 @@ import java.io.InputStream
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
+import java.util.concurrent.TimeUnit
 
 /**
  * The import of a OneiOS package (a runtime package or the iOS image set) into
@@ -203,8 +204,20 @@ class OneiosImport(
             // A receive that still runs after a failure is ended; what it wrote is in <kind>.new, which the next begin clears.
             if (!done) runCatching { root.abandon() }
             runCatching { stream.close() }
-            hasher?.shutdown()
-            verbs.shutdown()
+            if (done) {
+                hasher?.shutdown()
+                verbs.shutdown()
+            } else {
+                hasher?.shutdownNow()
+                verbs.shutdownNow()
+                // Give active receives time to release .new before a retry begins.
+                try {
+                    verbs.awaitTermination(15, TimeUnit.SECONDS)
+                    hasher?.awaitTermination(15, TimeUnit.SECONDS)
+                } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                }
+            }
         }
     }
 

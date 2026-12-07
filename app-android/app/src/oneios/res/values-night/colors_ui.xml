@@ -6,5 +6,6 @@
     <color name="oneios_hero_text">#FFFFFF</color>
     <color name="oneios_hero_caption">#BFD4FF</color>
     <color name="oneios_hero_subtitle">#DEE4F5</color>
+    <color name="oneios_row_primary">#F5F5F7</color>
     <color name="oneios_row_separator">#3A3A3E</color>
 </resources>

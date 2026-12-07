@@ -84,6 +84,7 @@ internal object PrebootCards {
             addView(TextView(ctx).apply {
                 text = title
                 textSize = 16f
+                setTextColor(ctx.getColor(R.color.oneios_check_title))
                 setSingleLine(true)
                 ellipsize = android.text.TextUtils.TruncateAt.END
             })
@@ -127,6 +128,7 @@ internal object PrebootCards {
             texts.addView(TextView(ctx).apply {
                 text = title
                 textSize = 17f
+                setTextColor(ctx.getColor(R.color.oneios_check_title))
                 typeface = Typeface.create("sans-serif", Typeface.NORMAL)
             })
             if (!summary.isNullOrBlank()) texts.addView(TextView(ctx).apply {

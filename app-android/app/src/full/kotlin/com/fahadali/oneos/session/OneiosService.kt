@@ -30,6 +30,7 @@ class OneiosService : KeepAliveService() {
                         title = getString(R.string.oneios_title),
                         text = listOfNotNull(step?.text ?: step?.id ?: getString(R.string.oneios_tool_starting), v.netWaiting ?: (if (v.held || t.pausedByUser) getString(R.string.oneios_tool_paused) else null) ?: v.paused ?: v.progressLine).joinToString(" · "),
                         fraction = v.total?.takeIf { it > 0 }?.let { total -> ((v.done ?: 0).toDouble() / total).toFloat().coerceIn(0f, 1f) },
+                        keepAwake = !t.pausedByUser && !t.noNetwork && !v.held && v.netWaiting == null && v.paused == null,
                     ),
                 )
                 return
@@ -54,6 +55,9 @@ class OneiosService : KeepAliveService() {
     override fun screen() = if (OneiosToolJob.state.busy) OneiosToolActivity.intent(this) else OneiosSetupActivity.intent(this)
 
     override fun onDestroy() {
+        // A download or import cannot safely keep streaming after Android removes its
+        // foreground service: the app may be frozen with root still waiting for bytes.
+        if (OneiosJob.state.copying) OneiosJob.cancel()
         OneiosToolJob.serviceStopped()
         super.onDestroy()
     }

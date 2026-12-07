@@ -233,11 +233,6 @@ class OneiosFlowTest {
         assertEquals(OneiosFlow.Mark.FAILED, failed.mark(OneiosFlow.Step.IMAGE))
         assertEquals("The iOS image set is damaged", failed.problem!!.title)
         assertEquals(OneiosFlow.Next.IMPORT_IMAGE, failed.next)
-        // A download that lost its connection: download again, the runtime's step.
-        val none = status("stage none")
-        val offline = flow(none, last = OneiosFlow.Job.DOWNLOAD_RUNTIME, failure = "No connection to GitHub (timeout).")
-        assertEquals(OneiosFlow.Mark.FAILED, offline.mark(OneiosFlow.Step.RUNTIME))
-        assertEquals(OneiosFlow.Next.DOWNLOAD_RUNTIME, offline.next)
     }
 
     @Test

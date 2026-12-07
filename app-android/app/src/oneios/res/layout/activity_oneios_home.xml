@@ -22,106 +22,92 @@
             android:layout_height="wrap_content"
             android:orientation="vertical"
             android:paddingHorizontal="20dp"
-            android:paddingTop="14dp"
-            android:paddingBottom="20dp">
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="42dp"
-                android:gravity="center"
-                android:text="@string/oneios_manager_heading"
-                android:textColor="?android:attr/textColorPrimary"
-                android:textSize="17sp"
-                android:fontFamily="sans-serif-medium" />
+            android:paddingTop="8dp"
+            android:paddingBottom="28dp">
 
             <FrameLayout
                 android:layout_width="match_parent"
-                android:layout_height="184dp"
-                android:layout_marginTop="20dp"
+                android:layout_height="52dp">
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:gravity="center"
+                    android:text="@string/oneios_manager_heading"
+                    android:textColor="?android:attr/textColorPrimary"
+                    android:textSize="18sp"
+                    android:fontFamily="sans-serif-medium" />
+                <TextView
+                    android:id="@id/oneios_more"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:layout_gravity="end|center_vertical"
+                    android:background="@drawable/oneios_menu_glass"
+                    android:clickable="true"
+                    android:contentDescription="More options"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:text="&#x2026;"
+                    android:textColor="?android:attr/textColorPrimary"
+                    android:textSize="26sp" />
+            </FrameLayout>
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="216dp"
+                android:layout_marginTop="18dp"
                 android:background="@drawable/oneios_hero"
                 android:clipToOutline="true">
+                <View
+                    android:layout_width="208dp"
+                    android:layout_height="208dp"
+                    android:layout_gravity="right|top"
+                    android:layout_marginTop="-94dp"
+                    android:layout_marginRight="-56dp"
+                    android:background="@drawable/oneios_hero_orbit"
+                    android:importantForAccessibility="no" />
+                <View
+                    android:layout_width="146dp"
+                    android:layout_height="146dp"
+                    android:layout_gravity="right|bottom"
+                    android:layout_marginRight="42dp"
+                    android:layout_marginBottom="-96dp"
+                    android:background="@drawable/oneios_hero_orbit"
+                    android:importantForAccessibility="no" />
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:gravity="center_vertical"
                     android:orientation="vertical"
-                    android:paddingHorizontal="26dp">
+                    android:paddingHorizontal="28dp"
+                    android:paddingVertical="24dp">
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="ONEIOS FOR GALAXY"
+                        android:text="ONEIOS  /  GALAXY"
                         android:textColor="@color/oneios_hero_caption"
-                        android:textSize="11sp"
-                        android:letterSpacing="0.13"
+                        android:textSize="12sp"
+                        android:letterSpacing="0.15"
                         android:fontFamily="sans-serif-medium" />
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="7dp"
+                        android:layout_marginTop="11dp"
                         android:text="iOS 27"
                         android:textColor="@color/oneios_hero_text"
-                        android:textSize="48sp"
-                        android:letterSpacing="-0.045"
+                        android:textSize="54sp"
+                        android:letterSpacing="-0.055"
                         android:fontFamily="sans-serif-medium" />
                     <TextView
+                        android:id="@+id/oneios_hero_status"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:text="Your iOS workspace"
+                        android:layout_marginTop="4dp"
+                        android:text="Checking this phone…"
                         android:textColor="@color/oneios_hero_subtitle"
-                        android:textSize="15sp" />
+                        android:textSize="16sp"
+                        android:fontFamily="sans-serif-medium" />
                 </LinearLayout>
             </FrameLayout>
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="24dp"
-                android:paddingStart="14dp"
-                android:paddingBottom="8dp"
-                android:text="APPEARANCE"
-                android:textColor="@color/preboot_secondary"
-                android:textSize="12sp"
-                android:letterSpacing="0.055"
-                android:fontFamily="sans-serif-medium" />
-            <LinearLayout
-                android:id="@id/oneios_appearance_control"
-                android:layout_width="match_parent"
-                android:layout_height="50dp"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:padding="4dp">
-                <TextView
-                    android:id="@id/oneios_mode_light"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_weight="1"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:text="Light"
-                    android:textSize="14sp" />
-                <TextView
-                    android:id="@id/oneios_mode_dark"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_weight="1"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:text="Dark"
-                    android:textSize="14sp" />
-                <TextView
-                    android:id="@id/oneios_mode_auto"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_weight="1"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:text="Automatic"
-                    android:textSize="14sp" />
-            </LinearLayout>
 
             <com.fahadali.oneos.ui.OsArtworkView
                 android:id="@+id/environment_artwork"
@@ -139,7 +125,7 @@
                 android:id="@+id/environment_cards"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="3dp"
+                android:layout_marginTop="8dp"
                 android:orientation="vertical" />
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>

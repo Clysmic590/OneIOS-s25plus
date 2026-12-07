@@ -8,6 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.IOException
 
 /** The iOS 27 (OneiOS) system: where it is offered, its manifests, its packages and its releases. */
 class OneiosTest {
@@ -279,6 +280,7 @@ class OneiosTest {
 
         fun file(name: String, b: ByteArray, prefix: String = "") = apply { out.write(header(name, b.size.toLong(), '0', prefix)); body(b) }
         fun dir(name: String) = apply { out.write(header("$name/", 0, '5')) }
+        fun dirWithData(name: String) = apply { out.write(header("$name/", 1, '5')); body(byteArrayOf(1)) }
         fun link(name: String) = apply { out.write(header(name, 0, '2')) }
 
         /** A pax header giving the next member its path (as GNU tar writes long names with --format=pax). */
@@ -293,6 +295,23 @@ class OneiosTest {
         }
 
         fun bytes(): ByteArray = out.toByteArray() + ByteArray(1024)
+    }
+
+    @Test
+    fun anArchiveWithTooManyDirectoryHeadersIsRejected() {
+        val tar = Tar()
+        repeat(OneiosManifests.MAX_FILES * 4 + 1) { tar.dir("d") }
+        val error = runCatching {
+            OneiosPackage.manifestFirst(TarReader(ByteArrayInputStream(tar.bytes())), OneiosKind.IMAGE)
+        }.exceptionOrNull()
+        assertTrue("$error", error is IOException && error.message?.contains("too many headers") == true)
+    }
+
+    @Test
+    fun aDirectoryHeaderWithDataIsRejected() {
+        val reader = TarReader(ByteArrayInputStream(Tar().dirWithData("bad").bytes()))
+        val error = runCatching { reader.next() }.exceptionOrNull()
+        assertTrue("$error", error is IOException && error.message?.contains("has data") == true)
     }
 
     private fun unpack(tar: ByteArray, kind: OneiosKind): Map<String, ByteArray> {

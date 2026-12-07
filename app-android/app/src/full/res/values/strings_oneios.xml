@@ -19,8 +19,14 @@
 
     <!-- Set up iOS 27: the steps, as Setting up shows an Android system's. -->
     <string name="oneios_setup_title">Set up iOS 27</string>
+    <string name="oneios_hero_working">Getting things ready…</string>
+    <string name="oneios_hero_session">iOS session running</string>
+    <string name="oneios_hero_ready">Ready to switch</string>
+    <string name="oneios_hero_runtime">Choose your runtime file</string>
+    <string name="oneios_hero_image">Add your iOS image set</string>
+    <string name="oneios_hero_check">Checking your setup</string>
     <string name="oneios_step_runtime">Get the OneiOS runtime</string>
-    <string name="oneios_step_runtime_about">Holds xnuhost, the program that runs iOS. From OneiOS\'s releases, or your own file.</string>
+    <string name="oneios_step_runtime_about">Choose a runtime .tar.zst file already on this phone. Only use a file from a source you trust.</string>
     <string name="oneios_step_image">Import your iOS image set</string>
     <string name="oneios_step_image_about">The .tar.zst you built from Apple\'s firmware with OneiOS\'s scripts. OneOS never downloads it.</string>
     <string name="oneios_step_data">iOS\'s own data</string>
@@ -31,13 +37,10 @@
     <string name="oneios_setup_then">Then: %1$s</string>
     <string name="oneios_setup_then_switch">Then you can switch to iOS 27.</string>
     <string name="oneios_setup_ready_next">Continue to switch. You read how to get back to One UI first.</string>
-    <string name="oneios_downloading">Downloading</string>
     <string name="oneios_importing">Importing</string>
     <string name="oneios_stop">Stop</string>
     <string name="oneios_stop_setup">Stop</string>
     <string name="oneios_stop_summary">Stops after the current file. What was set up before stays as it was, and you can start again later.</string>
-    <string name="oneios_runtime_question">Do you have the runtime file (oneios-runtime-…-arm64.tar.zst)? If not, OneOS downloads the latest release from OneiOS on GitHub.</string>
-    <string name="oneios_runtime_download_it">No, download it</string>
     <string name="oneios_image_question">Have you built the image set? It\'s the .tar.zst file OneiOS\'s scripts make from Apple\'s firmware. OneOS never downloads it.</string>
     <!-- oneios-tool in the app (OneiosToolActivity, OneiosToolJob): what the tool sends, shown as it comes. -->
     <string name="oneios_make_image">Make iOS image</string>
@@ -94,7 +97,6 @@
     <string name="oneios_tool_end_cancelled">Stopped: what it made for this was removed</string>
     <string name="oneios_tool_end_lost">oneios-tool stopped before it finished</string>
     <string name="oneios_running_check">Checking this phone</string>
-    <string name="oneios_running_download">Downloading the OneiOS runtime</string>
     <string name="oneios_running_import_runtime">Importing the OneiOS runtime</string>
     <string name="oneios_running_import_image">Importing your iOS image set</string>
     <string name="oneios_running_switch">Checking before the switch</string>
@@ -123,14 +125,10 @@
     <string name="oneios_ready_line">Root\'s last check passed. Before the switch you read how to get back to One UI.</string>
     <string name="oneios_checking">Checking…</string>
     <string name="oneios_runtime_none_title">No runtime on this phone yet</string>
-    <string name="oneios_runtime_none">It holds xnuhost, the program that runs iOS, and comes from OneiOS\'s releases.</string>
+    <string name="oneios_runtime_none">Choose a trusted OneiOS runtime file already saved on this phone.</string>
     <string name="oneios_runtime_details">xnuhost at %1$s · session ABI %2$s (this OneOS: %3$s) · boots image format %4$s</string>
-    <string name="oneios_runtime_download">Download from OneiOS\'s releases</string>
-    <string name="oneios_runtime_download_line">The latest release. Only OneiOS\'s own code.</string>
-    <string name="oneios_runtime_tag">Download a release by its tag</string>
-    <string name="oneios_runtime_tag_line">For a release other than the latest</string>
     <string name="oneios_have_file">I have the file</string>
-    <string name="oneios_runtime_file_line">A oneios-runtime-…-arm64.tar.zst you built or downloaded</string>
+    <string name="oneios_runtime_file_line">Choose a trusted oneios-runtime-…-arm64.tar.zst saved on this phone</string>
     <string name="oneios_image_none_title">No image set on this phone yet</string>
     <string name="oneios_image_none">You build it from Apple\'s firmware with OneiOS\'s scripts; OneOS never downloads it.</string>
     <string name="oneios_image_details">Image format %1$s · the runtime boots format %2$s</string>
@@ -201,7 +199,6 @@
     <string name="oneios_checks_runtime">Using the tools of OneiOS runtime %1$s</string>
     <string name="oneios_checks_no_runtime">No OneiOS runtime on this phone</string>
     <string name="oneios_checks_no_runtime_line">The checks are tools that come in the runtime. Download it first.</string>
-    <string name="oneios_checks_download_line">The latest release. Only OneiOS\'s own code.</string>
     <string name="oneios_checks_session_open">An iOS session is open. The checks only run beside One UI.</string>
     <string name="oneios_checks_problem">Could not ask root</string>
     <string name="oneios_checks_running">Running: %1$s</string>

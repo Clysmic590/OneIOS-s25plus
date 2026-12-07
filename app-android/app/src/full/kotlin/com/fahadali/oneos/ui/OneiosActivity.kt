@@ -1,10 +1,8 @@
 package com.fahadali.oneos.ui
 
 import android.content.Intent
-import android.content.res.Configuration
 import android.content.res.ColorStateList
 import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
@@ -13,6 +11,8 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.widget.Toolbar
+import androidx.appcompat.widget.PopupMenu
+import androidx.appcompat.app.AlertDialog
 import androidx.core.widget.NestedScrollView
 import com.fahadali.oneos.R
 import com.fahadali.oneos.BuildConfig
@@ -101,38 +101,38 @@ class OneiosActivity : EdgeToEdgeActivity() {
         }
         findViewById<OsArtworkView>(R.id.environment_artwork).bindArtwork(R.drawable.os_oneios)
         findViewById<TextView>(R.id.environment_title).text = getString(R.string.oneios_title)
-        if (oneiosManager) bindAppearance()
+        if (oneiosManager) findViewById<View>(R.id.oneios_more).setOnClickListener { showMore(it) }
     }
 
-    private fun bindAppearance() {
-        val dark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-        val track = findViewById<View>(R.id.oneios_appearance_control)
-        track.background = GradientDrawable().apply {
-            setColor(Color.parseColor(if (dark) "#BB26272C" else "#DDE5E7EF"))
-            cornerRadius = dp(15).toFloat()
-            setStroke(dp(1), Color.parseColor(if (dark) "#445E6069" else "#99FFFFFF"))
+    private fun showMore(anchor: View) {
+        val popup = PopupMenu(this, anchor)
+        popup.menu.add(0, 1, 0, "Appearance")
+        popup.menu.add(0, 2, 1, getString(R.string.oneios_logs))
+        popup.menu.add(0, 3, 2, getString(R.string.oneios_remove)).apply {
+            isEnabled = !OneiosJob.state.busy && OneiosJob.state.status?.sessionOpen != true
         }
-        val chosen = OneiosAppearance.selected(this)
-        listOf(
-            R.id.oneios_mode_light to OneiosAppearance.LIGHT,
-            R.id.oneios_mode_dark to OneiosAppearance.DARK,
-            R.id.oneios_mode_auto to OneiosAppearance.AUTO,
-        ).forEach { (id, mode) ->
-            findViewById<TextView>(id).apply {
-                isSelected = chosen == mode
-                background = if (isSelected) GradientDrawable().apply {
-                    setColor(Color.parseColor(if (dark) "#FF505158" else "#FFFFFFFF"))
-                    cornerRadius = dp(12).toFloat()
-                } else null
-                elevation = if (isSelected) dp(2).toFloat() else 0f
-                setTextColor(Color.parseColor(if (dark) {
-                    if (isSelected) "#FFFFFFFF" else "#FFB7B7BD"
-                } else {
-                    if (isSelected) "#FF111318" else "#FF656870"
-                }))
-                setOnClickListener { if (chosen != mode) OneiosAppearance.choose(this@OneiosActivity, mode) }
+        popup.setOnMenuItemClickListener { item ->
+            when (item.itemId) {
+                1 -> { showAppearance(); true }
+                2 -> { startActivity(OneiosLogsActivity.intent(this)); true }
+                3 -> { OneiosActions.confirmRemove(this); true }
+                else -> false
             }
         }
+        popup.show()
+    }
+
+    private fun showAppearance() {
+        val modes = arrayOf(OneiosAppearance.LIGHT, OneiosAppearance.DARK, OneiosAppearance.AUTO)
+        val labels = arrayOf("Light", "Dark", "Automatic")
+        AlertDialog.Builder(this)
+            .setTitle("Appearance")
+            .setSingleChoiceItems(labels, modes.indexOf(OneiosAppearance.selected(this))) { dialog, choice ->
+                dialog.dismiss()
+                OneiosAppearance.choose(this, modes[choice])
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -162,6 +162,14 @@ class OneiosActivity : EdgeToEdgeActivity() {
         val flow = s.flow
         val st = s.status
         val idle = !s.busy
+        findViewById<TextView>(R.id.oneios_hero_status)?.text = getString(when {
+            s.busy -> R.string.oneios_hero_working
+            st?.sessionOpen == true -> R.string.oneios_hero_session
+            flow.ready -> R.string.oneios_hero_ready
+            st?.runtime == null -> R.string.oneios_hero_runtime
+            st.image == null -> R.string.oneios_hero_image
+            else -> R.string.oneios_hero_check
+        })
         val column = findViewById<LinearLayout>(R.id.environment_cards)
         column.removeAllViews()
 
@@ -204,7 +212,7 @@ class OneiosActivity : EdgeToEdgeActivity() {
             flow.ready && s.job == null -> PrebootCards.row(PrebootCards.section(column), getString(R.string.oneios_ready), getString(R.string.oneios_ready_line))
         }
 
-        // The runtime: what is staged and its check, then where a runtime comes from.
+        // The runtime: what is staged and its check, then the local file picker.
         val runtime = PrebootCards.section(column, getString(R.string.oneios_runtime))
         PrebootCards.row(
             runtime,
@@ -212,12 +220,6 @@ class OneiosActivity : EdgeToEdgeActivity() {
             st?.runtime?.let { getString(R.string.oneios_runtime_details, it.xnuhost, it.sessionAbi, OneiosSystem.SESSION_ABI.toString(), it.imageFormats) }
                 ?: getString(R.string.oneios_runtime_none),
         )
-        PrebootCards.row(runtime, getString(R.string.oneios_runtime_download), getString(R.string.oneios_runtime_download_line), chevron = true, enabled = idle) {
-            OneiosActions.download(this, null)
-        }
-        PrebootCards.row(runtime, getString(R.string.oneios_runtime_tag), getString(R.string.oneios_runtime_tag_line), chevron = true, enabled = idle) {
-            OneiosActions.askTag(this)
-        }
         PrebootCards.row(runtime, getString(R.string.oneios_have_file), getString(R.string.oneios_runtime_file_line), chevron = true, enabled = idle) {
             picker.pick(OneiosKind.RUNTIME)
         }

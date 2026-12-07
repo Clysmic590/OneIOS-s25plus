@@ -2,6 +2,7 @@ package com.fahadali.oneos.session
 
 import android.content.Context
 import android.net.Uri
+import android.os.Build
 import com.fahadali.oneos.BuildConfig
 import android.os.SystemClock
 import com.fahadali.oneos.core.device.FactProbe
@@ -12,7 +13,6 @@ import com.fahadali.oneos.core.model.OneiosFile
 import com.fahadali.oneos.core.model.OneiosKind
 import com.fahadali.oneos.core.model.OneiosManifest
 import com.fahadali.oneos.core.model.OneiosManifests
-import com.fahadali.oneos.core.model.OneiosReleases
 import com.fahadali.oneos.core.model.OneiosStaged
 import com.fahadali.oneos.core.model.OneiosSystem
 import com.fahadali.oneos.core.model.Profiles
@@ -29,14 +29,10 @@ import java.io.BufferedInputStream
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
-import java.net.HttpURLConnection
-import java.net.URL
-import java.security.MessageDigest
 
 /**
  * Everything the app does for the iOS 27 (OneiOS) system (docs/oneios.md):
- * read what is staged, download the runtime package from OneiOS's releases,
- * import a runtime package or the iOS image set from a file the user picked,
+ * read what is staged, import a runtime package or the iOS image set from a file the user picked,
  * switch, and remove. Each change is a verb of `oneios_root.sh` through
  * [OneiosRoot]'s launcher; the image set is never downloaded.
  *
@@ -54,7 +50,7 @@ import java.security.MessageDigest
  * root command: the verbs, their order and their arguments are the ones before the redesign.
  */
 object OneiosJob : BackgroundJob<OneiosJob.State>(State(), "oneos-oneios") {
-    enum class Phase { IDLE, CHECKING, DOWNLOADING, STAGING, SWITCHING, REMOVING }
+    enum class Phase { IDLE, CHECKING, STAGING, SWITCHING, REMOVING }
 
     data class State(
         val phase: Phase = Phase.IDLE,
@@ -85,11 +81,20 @@ object OneiosJob : BackgroundJob<OneiosJob.State>(State(), "oneos-oneios") {
         val busy: Boolean get() = phase != Phase.IDLE
 
         /** A long copy runs (a download, an import): the screen stays on and [OneiosService] holds the app. */
-        val copying: Boolean get() = phase == Phase.DOWNLOADING || phase == Phase.STAGING
+        val copying: Boolean get() = phase == Phase.STAGING
 
         /** The steps, the check of each package, what to do now ([OneiosFlow]). */
         val flow: OneiosFlow.View
-            get() = OneiosFlow.of(OneiosFlow.Input(status, offered, job, last, failure, runtimeRecord, imageRecord))
+            get() {
+                val model = Build.MODEL.orEmpty()
+                val phone = when {
+                    model.startsWith("SM-S931", ignoreCase = true) -> "Galaxy S25"
+                    model.startsWith("SM-S936", ignoreCase = true) -> "Galaxy S25+"
+                    model.startsWith("SM-S938", ignoreCase = true) -> "Galaxy S25 Ultra"
+                    else -> model
+                }
+                return OneiosFlow.of(OneiosFlow.Input(status, offered, job, last, failure, runtimeRecord, imageRecord, phoneLabel = phone))
+            }
 
         /** "3.2 GB of 17.9 GB (18%) · 412 MB/s · about 2 min left", or null without a byte count. */
         val progressLine: String?
@@ -107,7 +112,6 @@ object OneiosJob : BackgroundJob<OneiosJob.State>(State(), "oneos-oneios") {
     /** The root commands that run now: one, or two while root still checks a large file and the next is sent. */
     private val shells = java.util.concurrent.ConcurrentHashMap.newKeySet<RootShell>()
 
-    @Volatile private var connection: HttpURLConnection? = null
 
     private fun othersBusy() = StageCheck.state.busy || PrepareJob.state.busy || LaunchJob.state.busy || LogJob.state.busy ||
         OldStagesJob.state.busy || RemoveJob.state.busy || OneiosChecksJob.state.busy || OneiosToolJob.state.busy
@@ -117,7 +121,6 @@ object OneiosJob : BackgroundJob<OneiosJob.State>(State(), "oneos-oneios") {
     fun cancel() {
         cancelled = true
         shells.forEach { it.cancel() }
-        runCatching { connection?.disconnect() }
     }
 
     // --- Root ---------------------------------------------------------------------
@@ -204,7 +207,14 @@ object OneiosJob : BackgroundJob<OneiosJob.State>(State(), "oneos-oneios") {
         meter.reset()
         update(state.copy(phase = phase, job = kind, last = null, failure = null, message = first, failed = false, done = 0, total = 0, file = null, bytesPerSecond = 0, etaSeconds = null))
         // Before the work, from the screen the user tapped: Android only lets a visible app start it.
-        if (state.copying) OneiosService.start(app)
+        if (state.copying) {
+            val service = OneiosService.start(app)
+            if (service.isFailure) {
+                val why = "Android could not keep this transfer running: ${service.exceptionOrNull()?.message ?: "foreground service refused"}"
+                update(state.copy(phase = Phase.IDLE, job = null, last = kind, failed = true, failure = why, message = why))
+                return
+            }
+        }
         executor.execute {
             val result = runCatching { work(app) }
             val offered = state.offered ?: offered(app)
@@ -226,32 +236,6 @@ object OneiosJob : BackgroundJob<OneiosJob.State>(State(), "oneos-oneios") {
 
     /** Read only: what is staged and whether a switch would start. */
     fun refresh(ctx: Context) = job(ctx, Phase.CHECKING, OneiosFlow.Job.CHECK, "Checking what is on this phone…") { null }
-
-    /** The runtime package of OneiOS's latest release, or of [tag]. */
-    fun downloadRuntime(ctx: Context, tag: String?) = job(ctx, Phase.DOWNLOADING, OneiosFlow.Job.DOWNLOAD_RUNTIME, "Looking for the OneiOS runtime…") { app ->
-        val t = tag?.trim()?.takeIf { it.isNotEmpty() }
-        if (t != null && !OneiosReleases.validTag(t)) throw Failed("'$t' is not a release tag")
-        val api = http(OneiosReleases.apiUrl(t), accept = "application/vnd.github+json")
-        if (api.first == 404) throw Failed(OneiosReleases.noRelease(t))
-        if (api.first != 200) throw Failed("GitHub answered ${api.first} for the release")
-        val release = OneiosReleases.parse(api.second.toString(Charsets.UTF_8)).getOrElse { throw Failed(it.message ?: "no runtime in the release") }
-        val shaAnswer = http(release.sha256Url)
-        if (shaAnswer.first != 200) throw Failed("${release.assetName}.sha256 could not be downloaded (${shaAnswer.first})")
-        val sha = OneiosReleases.parseSha256(shaAnswer.second.toString(Charsets.UTF_8), release.assetName)
-            ?: throw Failed("${release.assetName}.sha256 does not hold its SHA-256")
-        val dir = File(app.cacheDir, "oneios").apply { mkdirs() }
-        dir.listFiles()?.forEach { it.delete() }
-        val file = File(dir, release.assetName)
-        try {
-            download(release.assetUrl, file, release.assetBytes, sha)
-            meter.reset()
-            val m = stage(app, OneiosKind.RUNTIME) { file.inputStream() }
-            remember(app, m)
-            runtimeLine(m) + " (release ${release.tag})"
-        } finally {
-            file.delete()
-        }
-    }
 
     /** "I have the file": a runtime package or the iOS image set, through the picker's read grant. */
     fun importFile(ctx: Context, kind: OneiosKind, uri: Uri) = job(
@@ -382,84 +366,4 @@ object OneiosJob : BackgroundJob<OneiosJob.State>(State(), "oneos-oneios") {
         }
     }
 
-    // --- Downloads (the runtime only, only from OneiOS's releases) ---------------------
-
-    private fun open(url: String, accept: String?): HttpURLConnection {
-        val c = URL(url).openConnection() as HttpURLConnection
-        c.connectTimeout = 20_000
-        c.readTimeout = 30_000
-        c.instanceFollowRedirects = true
-        c.setRequestProperty("User-Agent", "OneOS/${BuildConfig.VERSION_NAME}")
-        if (accept != null) c.setRequestProperty("Accept", accept)
-        connection = c
-        return c
-    }
-
-    /** A small answer (the release JSON, the .sha256 file): its status and at most 1 MiB of it. */
-    private fun http(url: String, accept: String? = null): Pair<Int, ByteArray> {
-        val c = open(url, accept)
-        try {
-            val code = try {
-                c.responseCode
-            } catch (e: IOException) {
-                throw Failed("No connection to GitHub (${e.message}).")
-            }
-            if (code != 200) return code to ByteArray(0)
-            val out = java.io.ByteArrayOutputStream()
-            c.inputStream.use { input ->
-                val buf = ByteArray(1 shl 14)
-                while (out.size() <= 1 shl 20) {
-                    val n = input.read(buf)
-                    if (n < 0) break
-                    out.write(buf, 0, n)
-                }
-            }
-            if (out.size() > 1 shl 20) throw Failed("the answer from GitHub is too long")
-            return code to out.toByteArray()
-        } finally {
-            c.disconnect()
-            connection = null
-        }
-    }
-
-    private fun download(url: String, file: File, bytes: Long, sha256: String) {
-        val c = open(url, "application/octet-stream")
-        try {
-            val code = try {
-                c.responseCode
-            } catch (e: IOException) {
-                throw Failed("No connection to GitHub (${e.message}).")
-            }
-            if (code != 200) throw Failed("${file.name} could not be downloaded ($code)")
-            val md = MessageDigest.getInstance("SHA-256")
-            var n = 0L
-            step("Downloading ${file.name} (${Units.bytes(bytes)})")
-            meter.reset()
-            c.inputStream.use { input ->
-                file.outputStream().use { out ->
-                    val buf = ByteArray(1 shl 16)
-                    while (true) {
-                        if (cancelled) throw Failed("stopped")
-                        val k = input.read(buf)
-                        if (k < 0) break
-                        n += k
-                        if (n > bytes) throw Failed("${file.name} is larger than its release says")
-                        md.update(buf, 0, k)
-                        out.write(buf, 0, k)
-                        bytes(n, bytes)
-                    }
-                }
-            }
-            if (n != bytes || Hashes.hex(md.digest()) != sha256) {
-                throw Failed("${file.name} did not arrive intact (size or SHA-256 differs). Try again.")
-            }
-        } catch (e: Failed) {
-            throw e
-        } catch (e: IOException) {
-            throw Failed("The download stopped (${e.message}). Try again.")
-        } finally {
-            c.disconnect()
-            connection = null
-        }
-    }
 }

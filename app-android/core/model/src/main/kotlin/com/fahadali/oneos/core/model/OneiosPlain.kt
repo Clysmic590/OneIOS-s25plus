@@ -11,11 +11,8 @@ enum class OneiosFix {
     /** Ask root's `status` again (its preflight, read only). */
     CHECK_AGAIN,
 
-    /** The runtime: "Do you have the file?" (yes: the picker; no: OneiOS's latest release). */
+    /** Choose a local runtime package through the file picker. */
     GET_RUNTIME,
-
-    /** The latest release's runtime again (a download that did not finish). */
-    DOWNLOAD_RUNTIME,
 
     /** The picker for a runtime package. */
     IMPORT_RUNTIME,
@@ -74,7 +71,6 @@ object OneiosPlain {
         OneiosFix.NONE -> null
         OneiosFix.CHECK_AGAIN -> "Check again"
         OneiosFix.GET_RUNTIME -> "Get the runtime"
-        OneiosFix.DOWNLOAD_RUNTIME -> "Download again"
         OneiosFix.IMPORT_RUNTIME -> "Choose the runtime file"
         OneiosFix.IMPORT_IMAGE -> "Import the image set"
         OneiosFix.BACK_TO_ONE_UI -> "Back to One UI"
@@ -100,7 +96,7 @@ object OneiosPlain {
             OneiosKind.IMAGE -> OneiosPart.IMAGE
             null -> OneiosPart.OTHER
         }
-        // The same package again: the runtime by its question (file or download), the image set by the picker.
+        // The same package again: choose its local file.
         val again = when (kind) {
             OneiosKind.RUNTIME -> OneiosFix.GET_RUNTIME
             OneiosKind.IMAGE -> OneiosFix.IMPORT_IMAGE
@@ -258,23 +254,23 @@ object OneiosPlain {
                 if ("mounted" in p) OneiosFix.NONE else OneiosFix.REMOVE, OneiosPart.OTHER,
             )
 
-            // The download (the runtime only).
+            // Legacy download failures from an earlier app build still offer the local picker.
             "no connection to github" in p -> m(
-                "No connection", "Connect to the internet, then download again.", OneiosFix.DOWNLOAD_RUNTIME, OneiosPart.RUNTIME, Level.WARN,
+                "Runtime download stopped", "Choose a runtime file already saved on this phone.", OneiosFix.IMPORT_RUNTIME, OneiosPart.RUNTIME, Level.WARN,
             )
             "has not published a release" in p -> m(
-                "No runtime to download yet", "OneiOS has no release yet. If you built a runtime yourself, choose its file.",
+                "No runtime file yet", "Choose a runtime file already saved on this phone.",
                 OneiosFix.IMPORT_RUNTIME, OneiosPart.RUNTIME, Level.WARN,
             )
             "has no release named" in p || "is not a release tag" in p -> m(
-                "No release with that name", "Check the tag, or leave it empty for the latest release.", OneiosFix.GET_RUNTIME, OneiosPart.RUNTIME, Level.WARN,
+                "No release with that name", "Choose a runtime file already saved on this phone.", OneiosFix.IMPORT_RUNTIME, OneiosPart.RUNTIME, Level.WARN,
             )
             "runtime package" in p || "release answer" in p || "is not a file of" in p || ("release" in p && ".sha256" in p && "has no" in p) -> m(
-                "This release has no runtime", "Choose another release, or use the runtime file you have.", OneiosFix.GET_RUNTIME, OneiosPart.RUNTIME,
+                "This release has no runtime", "Choose a runtime file already saved on this phone.", OneiosFix.IMPORT_RUNTIME, OneiosPart.RUNTIME,
             )
             "github answered" in p || "could not be downloaded" in p || "download stopped" in p || "larger than its release says" in p ||
                 "answer from github" in p || "does not hold its sha-256" in p -> m(
-                "The download didn't finish", "Download it again. What was set up before is unchanged.", OneiosFix.DOWNLOAD_RUNTIME, OneiosPart.RUNTIME, Level.WARN,
+                "The download didn't finish", "Choose a runtime file already saved on this phone.", OneiosFix.IMPORT_RUNTIME, OneiosPart.RUNTIME, Level.WARN,
             )
 
             // The import: the file, and root's receive and finish.

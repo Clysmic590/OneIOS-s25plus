@@ -54,19 +54,24 @@ class RootProbeRunner(private val runner: File, private val list: File) {
         }
         process = proc
         val stderr = StringBuilder()
+        var outputError: String? = null
         val errReader = thread(name = "probe-stderr", isDaemon = true) {
             runCatching {
-                proc.errorStream.bufferedReader().useLines { lines ->
-                    lines.forEach { l -> synchronized(stderr) { if (stderr.length < 4096) stderr.append(l).append('\n') } }
+                BoundedLineReader(proc.errorStream.reader(Charsets.UTF_8), 8192).use { lines ->
+                    while (true) {
+                        val l = lines.readLine() ?: break
+                        synchronized(stderr) { if (stderr.length < 4096) stderr.append(l.take(500)).append('\n') }
+                    }
                 }
             }
         }
-        val lastLine = AtomicLong(System.currentTimeMillis())
+        val lastLine = AtomicLong(System.nanoTime())
         val started = lastLine.get()
         val watchdog = thread(name = "probe-watchdog", isDaemon = true) {
             while (proc.isAlive) {
-                val now = System.currentTimeMillis()
-                if (now - lastLine.get() > silenceLimitMs() || now - started > TOTAL_LIMIT_MS) {
+                val now = System.nanoTime()
+                if (TimeUnit.NANOSECONDS.toMillis(now - lastLine.get()) > silenceLimitMs() ||
+                    TimeUnit.NANOSECONDS.toMillis(now - started) > TOTAL_LIMIT_MS) {
                     killed = true
                     proc.destroyForcibly()
                     break
@@ -80,12 +85,17 @@ class RootProbeRunner(private val runner: File, private val list: File) {
         }
         try {
             proc.outputStream.close()
-            proc.inputStream.bufferedReader(Charsets.ISO_8859_1).useLines { lines ->
-                for (l in lines) {
-                    lastLine.set(System.currentTimeMillis())
+            BoundedLineReader(proc.inputStream.reader(Charsets.ISO_8859_1), MAX_OUTPUT_LINE).use { lines ->
+                while (true) {
+                    val l = lines.readLine() ?: break
+                    lastLine.set(System.nanoTime())
                     parser.accept(l)
                 }
             }
+        } catch (e: OutputLineTooLong) {
+            outputError = e.message
+            killed = true
+            proc.destroyForcibly()
         } catch (_: IOException) {
             // Killed or cancelled: the stream simply ends.
         } finally {
@@ -101,13 +111,16 @@ class RootProbeRunner(private val runner: File, private val list: File) {
             stderr = synchronized(stderr) { stderr.toString() },
             cancelled = cancelled,
             killed = killed,
-            error = null,
+            error = outputError,
         )
     }
 
     companion object {
         /** Hard cap for one run (the longest entry is 300 s; a full run takes about a minute). */
         const val TOTAL_LIMIT_MS = 20 * 60 * 1000L
+
+        // base64 writes wrapped lines; keep room for unusual device output.
+        private const val MAX_OUTPUT_LINE = 64 * 1024
 
         /** Paths passed through `su -c` are the app's own and need no quoting. */
         private val SAFE_PATH = Regex("^/[A-Za-z0-9._/-]+$")

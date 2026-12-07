@@ -3,8 +3,9 @@
     <color name="oneios_surface">#FFFFFF</color>
     <color name="oneos_text_secondary">#6C6C70</color>
     <color name="oneos_button_secondary_bg">#E5E5EA</color>
-    <color name="oneios_hero_text">#182341</color>
-    <color name="oneios_hero_caption">#6A648C</color>
-    <color name="oneios_hero_subtitle">#525C78</color>
+    <color name="oneios_hero_text">#FFFFFF</color>
+    <color name="oneios_hero_caption">#DCE5FF</color>
+    <color name="oneios_hero_subtitle">#F3F4FF</color>
+    <color name="oneios_row_primary">#17171B</color>
     <color name="oneios_row_separator">#D9DBE3</color>
 </resources>

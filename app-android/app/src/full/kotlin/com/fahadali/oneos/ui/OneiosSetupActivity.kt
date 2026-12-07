@@ -5,7 +5,6 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
-import android.view.WindowManager
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -92,7 +91,6 @@ class OneiosSetupActivity : EdgeToEdgeActivity() {
     }
 
     private fun bind(s: OneiosJob.State) {
-        if (s.copying) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         if (!s.busy) stopping = false
         val flow = s.flow
         val job = s.job
@@ -134,8 +132,7 @@ class OneiosSetupActivity : EdgeToEdgeActivity() {
         val doneSteps = flow.rows.count { it.mark == OneiosFlow.Mark.DONE }
         findViewById<TextView>(R.id.setup_artwork_state).text = when {
             s.copying -> listOf(
-                // A download stages what it downloaded: from the first file sent to root on, it imports.
-                getString(if (job == OneiosFlow.Job.DOWNLOAD_RUNTIME && s.file == null) R.string.oneios_downloading else R.string.oneios_importing),
+                getString(R.string.oneios_importing),
                 getString(R.string.setup_percent, if (s.total > 0) (s.done * 100 / s.total).toInt().coerceIn(0, 100) else 0),
                 s.etaSeconds?.let { if (it < 60) getString(R.string.setup_eta_soon) else getString(R.string.setup_eta_minutes, (it + 59) / 60) }
                     ?: getString(R.string.setup_eta_estimating),

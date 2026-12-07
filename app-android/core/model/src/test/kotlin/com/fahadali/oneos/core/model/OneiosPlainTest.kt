@@ -117,7 +117,7 @@ class OneiosPlainTest {
 
     @Test
     fun theDownloadsFailuresSayWhatToDo() {
-        assertEquals(OneiosFix.DOWNLOAD_RUNTIME, of("No connection to GitHub (timeout).", OneiosKind.RUNTIME).fix)
+        assertEquals(OneiosFix.IMPORT_RUNTIME, of("No connection to GitHub (timeout).", OneiosKind.RUNTIME).fix)
         assertEquals(OneiosFix.IMPORT_RUNTIME, of(OneiosReleases.noRelease(null), OneiosKind.RUNTIME).fix)
         assertEquals("No release with that name", of(OneiosReleases.noRelease("v9.9.9"), OneiosKind.RUNTIME).title)
         assertEquals("No release with that name", of("'..' is not a release tag", OneiosKind.RUNTIME).title)

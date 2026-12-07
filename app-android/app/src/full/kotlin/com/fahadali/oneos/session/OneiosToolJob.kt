@@ -29,7 +29,7 @@ import com.fahadali.oneos.core.root.RootShell
  * running when the app was ended is remembered ([interrupted]); started again, its requests carry `resume` where the
  * tool takes it, so the tool goes on from what it kept.
  *
- * While a flow runs [OneiosService] keeps the app alive (and the CPU awake), as for an import.
+ * While a flow runs [OneiosService] keeps the app alive; its CPU wake lock is released while paused.
  */
 object OneiosToolJob : BackgroundJob<OneiosToolJob.State>(State(), "oneos-oneios-tool") {
     private const val S = OneiosSystem.STAGE
@@ -128,7 +128,12 @@ object OneiosToolJob : BackgroundJob<OneiosToolJob.State>(State(), "oneos-oneios
         remember(app, flow)
         update(State(flow = flow, last = flow, starting = true))
         // From the screen the user tapped: Android lets only a visible app start the service.
-        OneiosService.start(app)
+        val service = OneiosService.start(app)
+        if (service.isFailure) {
+            remember(app, null)
+            update(State(last = flow, problem = "Android could not keep this tool running: ${service.exceptionOrNull()?.message ?: "foreground service refused"}"))
+            return
+        }
         executor.execute { work(app, flow) }
     }
 
@@ -192,7 +197,7 @@ object OneiosToolJob : BackgroundJob<OneiosToolJob.State>(State(), "oneos-oneios
         }
     }
 
-    /** One request, its lines folded into the screen's view: steps and the end at once, progress four times a second. */
+    /** One request: state changes at once, frequent progress and output at most four times a second. */
     private fun one(s: OneiosToolSession, n: Int, r: Request): OneiosToolFlow {
         var view = OneiosToolFlow()
         var shown = 0L
@@ -207,7 +212,8 @@ object OneiosToolJob : BackgroundJob<OneiosToolJob.State>(State(), "oneos-oneios
         }) { e ->
             view = view.with(e)
             val now = SystemClock.elapsedRealtime()
-            if (e !is OneiosTool.Event.Progress || now - shown >= 250) {
+            val frequent = e is OneiosTool.Event.Progress || e is OneiosTool.Event.Line || e is OneiosTool.Event.Row
+            if (!frequent || now - shown >= 250) {
                 shown = now
                 update(state.copy(view = view))
             }

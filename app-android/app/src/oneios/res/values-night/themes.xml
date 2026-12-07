@@ -12,4 +12,14 @@
         <item name="dialogTheme">@style/ThemeOverlay.OneOS.Dialog</item>
         <item name="alertDialogTheme">@style/ThemeOverlay.OneOS.Dialog.Alert</item>
     </style>
+
+    <style name="ThemeOverlay.OneOS.Dialog" parent="ThemeOverlay.AppCompat.Dialog">
+        <item name="colorPrimary">@color/oneos_primary</item>
+        <item name="colorControlActivated">@color/oneos_primary_text</item>
+    </style>
+
+    <style name="ThemeOverlay.OneOS.Dialog.Alert" parent="ThemeOverlay.AppCompat.Dialog.Alert">
+        <item name="colorPrimary">@color/oneos_primary</item>
+        <item name="colorControlActivated">@color/oneos_primary_text</item>
+    </style>
 </resources>

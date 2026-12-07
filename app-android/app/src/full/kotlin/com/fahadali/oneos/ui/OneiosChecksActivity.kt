@@ -36,16 +36,18 @@ import dev.oneuiproject.oneui.layout.ToolbarLayout
  * One UI ([OneiosChecksJob]). A row shows pass, fail or skipped and the tool's
  * line, has a Run button of its own, and opens the full output, which can be
  * copied and shared. Run all runs the ordinary checks in order; Share all is
- * every log in one text. Without a staged runtime the screen offers the
- * download first. Nothing here starts a session.
+ * every log in one text. Without a staged runtime the screen offers a file
+ * picker. Nothing here starts a session.
  */
 class OneiosChecksActivity : EdgeToEdgeActivity() {
+    private lateinit var picker: OneiosPicker
     private var unsubscribe: (() -> Unit)? = null
     private var unsubscribeSetup: (() -> Unit)? = null
     private var setupWasBusy = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        picker = OneiosPicker(this, savedInstanceState)
         setContentView(R.layout.activity_oneios_checks)
         val footer = findViewById<View>(R.id.oneios_checks_footer)
         val toolbar = findViewById<ToolbarLayout>(R.id.oneios_checks_toolbar)
@@ -67,10 +69,15 @@ class OneiosChecksActivity : EdgeToEdgeActivity() {
         findViewById<Button>(R.id.oneios_checks_run_all).setOnClickListener { confirmRunAll() }
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        picker.save(outState)
+    }
+
     override fun onStart() {
         super.onStart()
         unsubscribe = OneiosChecksJob.observe { render() }
-        // The download of the runtime is OneiosJob's; when it ends, read what is staged again.
+        // When an imported runtime finishes staging, read what is staged again.
         unsubscribeSetup = OneiosJob.observe { s ->
             if (setupWasBusy && !s.busy) OneiosChecksJob.refresh(this)
             setupWasBusy = s.busy
@@ -109,10 +116,10 @@ class OneiosChecksActivity : EdgeToEdgeActivity() {
             runtime != null -> PrebootCards.row(top, getString(R.string.oneios_checks_runtime, runtime.version))
             s.status == null && s.problem == null -> PrebootCards.row(top, getString(R.string.oneios_checking))
             else -> {
-                // No runtime: the tools come with it, so the download is offered first.
+                // No runtime: the tools come with it, so ask for a local file.
                 PrebootCards.row(top, getString(R.string.oneios_checks_no_runtime), getString(R.string.oneios_checks_no_runtime_line))
-                PrebootCards.row(top, getString(R.string.oneios_runtime_download), getString(R.string.oneios_checks_download_line), chevron = true, enabled = idle) {
-                    OneiosJob.downloadRuntime(this, null)
+                PrebootCards.row(top, getString(R.string.oneios_have_file), getString(R.string.oneios_runtime_file_line), chevron = true, enabled = idle) {
+                    picker.pick(com.fahadali.oneos.core.model.OneiosKind.RUNTIME)
                 }
             }
         }

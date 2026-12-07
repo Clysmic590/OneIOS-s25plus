@@ -120,7 +120,7 @@ object OneiosTool {
         val s = { k: String -> (raw[k] as? String)?.take(MAX_TEXT) }
         val n = { k: String -> raw[k] as? Long }
         when (ev) {
-            "hello" -> return Event.Hello(n("proto")?.toInt() ?: 0, s("tool"), n("pid"), n("jobs"), n("nice"), (raw["cmds"] as? List<*>)?.filterIsInstance<String>().orEmpty(), raw)
+            "hello" -> return Event.Hello(n("proto")?.takeIf { it in 0..Int.MAX_VALUE.toLong() }?.toInt() ?: 0, s("tool"), n("pid"), n("jobs"), n("nice"), (raw["cmds"] as? List<*>)?.filterIsInstance<String>().orEmpty(), raw)
             "error" -> return Event.Error(s("id")?.takeIf(ID::matches), s("code"), s("text") ?: "", raw)
             "bye" -> return Event.Bye(s("why"), n("threads"), n("children"), raw)
         }

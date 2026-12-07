@@ -33,14 +33,13 @@ object OneiosFlow {
 
     /** The one thing to do now: the screen's main button. */
     enum class Next {
-        WAIT, NOT_THIS_PHONE, CHECK_AGAIN, GET_RUNTIME, DOWNLOAD_RUNTIME, IMPORT_RUNTIME, IMPORT_IMAGE,
+        WAIT, NOT_THIS_PHONE, CHECK_AGAIN, GET_RUNTIME, IMPORT_RUNTIME, IMPORT_IMAGE,
         BACK_TO_ONE_UI, REMOVE, SESSION_LOGS, SWITCH;
 
         companion object {
             fun of(fix: OneiosFix): Next = when (fix) {
                 OneiosFix.NONE, OneiosFix.CHECK_AGAIN -> CHECK_AGAIN
                 OneiosFix.GET_RUNTIME -> GET_RUNTIME
-                OneiosFix.DOWNLOAD_RUNTIME -> DOWNLOAD_RUNTIME
                 OneiosFix.IMPORT_RUNTIME -> IMPORT_RUNTIME
                 OneiosFix.IMPORT_IMAGE -> IMPORT_IMAGE
                 OneiosFix.BACK_TO_ONE_UI -> BACK_TO_ONE_UI
@@ -52,7 +51,7 @@ object OneiosFlow {
 
     /** What the app runs for the iOS system (one at a time). */
     enum class Job(val kind: OneiosKind? = null) {
-        CHECK, DOWNLOAD_RUNTIME(OneiosKind.RUNTIME), IMPORT_RUNTIME(OneiosKind.RUNTIME), IMPORT_IMAGE(OneiosKind.IMAGE), SWITCH, RETURN, REMOVE;
+        CHECK, IMPORT_RUNTIME(OneiosKind.RUNTIME), IMPORT_IMAGE(OneiosKind.IMAGE), SWITCH, RETURN, REMOVE;
 
         val copies: Boolean get() = kind != null
     }
@@ -69,6 +68,8 @@ object OneiosFlow {
         val failure: String? = null,
         val runtimeRecord: OneiosStaged? = null,
         val imageRecord: OneiosStaged? = null,
+        /** The Android device name, supplied by the app for the setup summary. */
+        val phoneLabel: String? = null,
     )
 
     data class Row(val step: Step, val mark: Mark, val line: String?)
@@ -108,15 +109,16 @@ object OneiosFlow {
         val runtimeRecord = i.runtimeRecord?.takeIf { r -> st?.runtime?.let { r.kind == OneiosKind.RUNTIME && r.matches(it.version) } == true }
         val imageRecord = i.imageRecord?.takeIf { r -> st?.image?.let { r.kind == OneiosKind.IMAGE && r.matches(it.version, it.build) } == true }
         fun failedBy(vararg jobs: Job) = failure?.takeIf { i.last in jobs }
+        val phoneName = i.phoneLabel?.takeIf { it.isNotBlank() } ?: "This phone"
 
         val phone = when {
             st == null && i.running == Job.CHECK -> Row(Step.PHONE, Mark.RUNNING, "Asking root what is on this phone…")
-            i.offered == false -> Row(Step.PHONE, Mark.DONE, "warned: OneiOS is mainly tested and working on the Galaxy S24 Ultra; on this phone it may be unstable")
+            i.offered == false -> Row(Step.PHONE, Mark.DONE, "warned: OneiOS may be unstable on this device")
             // A check whose own `status` failed: what is shown of the stage is the last answer, not this one.
             failedBy(Job.CHECK) != null || (st == null && failure != null) -> Row(Step.PHONE, Mark.FAILED, failure!!.line)
             st == null -> Row(Step.PHONE, Mark.PENDING, null)
             refusal?.part == OneiosPart.PHONE -> Row(Step.PHONE, Mark.FAILED, refusal.line)
-            else -> Row(Step.PHONE, Mark.DONE, "Galaxy S24 Ultra · root allowed")
+            else -> Row(Step.PHONE, Mark.DONE, "$phoneName · root allowed")
         }
         val phoneDone = phone.mark == Mark.DONE
 
@@ -131,7 +133,7 @@ object OneiosFlow {
         }
         val runtimeLine = st?.runtime?.let { runtimeLine(it, runtimeCheck, runtimeRecord) }
         val imageLine = st?.image?.let { imageLine(it, imageCheck, imageRecord) }
-        val runtime = packageRow(Step.RUNTIME, st?.runtime != null, runtimeCheck, arrayOf(Job.DOWNLOAD_RUNTIME, Job.IMPORT_RUNTIME), runtimeLine, true)
+        val runtime = packageRow(Step.RUNTIME, st?.runtime != null, runtimeCheck, arrayOf(Job.IMPORT_RUNTIME), runtimeLine, true)
         val image = packageRow(
             Step.IMAGE, st?.image != null, imageCheck, arrayOf(Job.IMPORT_IMAGE), imageLine,
             runtime.mark == Mark.DONE,

@@ -500,8 +500,15 @@ object JsonRead {
 class TarReader(private val input: InputStream) {
     class Entry(val name: String, val size: Long, val directory: Boolean)
 
+    private var headers = 0
+    private var extendedBytes = 0L
     private var remaining = 0L
     private var padding = 0L
+
+    companion object {
+        private const val MAX_HEADERS = OneiosManifests.MAX_FILES * 4
+        private const val MAX_EXTENDED_BYTES = 16L * 1024 * 1024
+    }
 
     /** The next member, or null at the end of the archive. Skips what is left of the one before. */
     fun next(): Entry? {
@@ -515,13 +522,17 @@ class TarReader(private val input: InputStream) {
             val h = ByteArray(512)
             if (!readBlock(h)) return null
             if (h.all { it.toInt() == 0 }) return null
+            if (++headers > MAX_HEADERS) throw IOException("tar: too many headers")
             checksum(h)
             val size = number(h, 124, 12)
+            if (size < 0 || size > OneiosManifests.MAX_FILE_BYTES) throw IOException("tar: invalid member size $size")
             val type = h[156].toInt().toChar()
             val pad = (512 - size % 512) % 512
             when (type) {
                 'x', 'g', 'L' -> {
                     if (size > 1024 * 1024) throw IOException("tar: an extended header of $size bytes")
+                    extendedBytes += size
+                    if (extendedBytes > MAX_EXTENDED_BYTES) throw IOException("tar: too much extended header data")
                     val body = ByteArray(size.toInt())
                     readFully(body)
                     skipFully(pad)
@@ -538,7 +549,9 @@ class TarReader(private val input: InputStream) {
                     val base = text(h, 0, 100)
                     val name = paxPath ?: longName ?: if (prefix.isEmpty()) base else "$prefix/$base"
                     val dir = type == '5' || name.endsWith("/")
+                    if (dir && size != 0L) throw IOException("tar: directory '$name' has data")
                     val real = if (dir) 0L else paxSize ?: size
+                    if (real < 0 || real > OneiosManifests.MAX_FILE_BYTES) throw IOException("tar: invalid member size $real")
                     remaining = real
                     padding = (512 - real % 512) % 512
                     return Entry(name.removePrefix("./").trimEnd('/'), real, dir)

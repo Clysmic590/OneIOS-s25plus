@@ -11,6 +11,8 @@ import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.concurrent.thread
 
+private const val MAX_PROTOCOL_LINE = 64 * 1024
+
 /**
  * One `oneios-tool serve` for one flow of the app (docs/oneios.md, "oneios-tool in the app"): one `su -c
  * "<launcher of oneios_root.sh tool work|read>"`, whose stdin takes the app's requests and whose stdout gives the
@@ -77,7 +79,7 @@ class OneiosToolSession(
 
     private val ids = AtomicInteger(0)
     private val pending = ConcurrentHashMap<String, Pending>()
-    private val activity = AtomicLong(System.currentTimeMillis())
+    private val activity = AtomicLong(System.nanoTime())
     private val stderr = StringBuilder()
     private val rootReply = RootReply()
     private val helloSeen = CountDownLatch(1)
@@ -115,7 +117,8 @@ class OneiosToolSession(
         reader = thread(name = "oneios-tool-stdout", isDaemon = true) { read(proc) }
         watchdog = thread(name = "oneios-tool-watchdog", isDaemon = true) {
             while (proc.isAlive && !closed.get()) {
-                if (pending.isNotEmpty() && !paused && System.currentTimeMillis() - activity.get() > silenceMs) {
+                if (pending.isNotEmpty() && !paused &&
+                    TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - activity.get()) > silenceMs) {
                     lose("the tool sent nothing for ${silenceMs / 1000} s")
                     break
                 }
@@ -145,10 +148,12 @@ class OneiosToolSession(
     }
 
     private fun read(proc: Process) {
+        var oversizedLine: String? = null
         try {
-            proc.inputStream.bufferedReader(Charsets.UTF_8).useLines { lines ->
-                for (l in lines) {
-                    activity.set(System.currentTimeMillis())
+            BoundedLineReader(proc.inputStream.bufferedReader(Charsets.UTF_8), MAX_PROTOCOL_LINE).use { lines ->
+                while (true) {
+                    val l = lines.readLine() ?: break
+                    activity.set(System.nanoTime())
                     val e = OneiosTool.parse(l)
                     if (e == null) {
                         // The root script's own lines before it starts the tool: @@OK tool, or its refusal.
@@ -166,10 +171,12 @@ class OneiosToolSession(
                     }
                 }
             }
+        } catch (e: OutputLineTooLong) {
+            oversizedLine = e.message
         } catch (_: IOException) {
             // The process ended or was ended: the stream simply stops.
         }
-        lose(ended ?: exitWords(proc))
+        lose(ended ?: oversizedLine ?: exitWords(proc))
     }
 
     /** An event of a request to its listener; its last event ends the request's [call]. */
@@ -223,7 +230,7 @@ class OneiosToolSession(
         val id = ids.incrementAndGet().toString()
         val p = Pending(listener)
         pending[id] = p
-        activity.set(System.currentTimeMillis())
+        activity.set(System.nanoTime())
         if (!write(OneiosTool.request(id, cmd, keys))) {
             pending.remove(id)
             lose("the tool's input closed")

@@ -65,16 +65,18 @@ class RootShell(
             return End(null, "", cancelled = false, killed = false, error = "su could not be started: ${e.message}", written = 0)
         }
         process = proc
-        val activity = AtomicLong(System.currentTimeMillis())
+        val activity = AtomicLong(System.nanoTime())
         val started = activity.get()
         val written = AtomicLong(0)
         val stderr = StringBuilder()
         val feedError = AtomicReference<String?>(null)
+        var outputError: String? = null
 
         val errReader = thread(name = "root-stderr", isDaemon = true) {
             runCatching {
-                proc.errorStream.bufferedReader().useLines { lines ->
-                    lines.forEach { l ->
+                BoundedLineReader(proc.errorStream.reader(Charsets.UTF_8), 8192).use { lines ->
+                    while (true) {
+                        val l = lines.readLine() ?: break
                         synchronized(stderr) {
                             if (stderr.length > 8192) stderr.delete(0, 4096)
                             stderr.append(l.take(500)).append('\n')
@@ -92,7 +94,7 @@ class RootShell(
                         throw PipeClosed(e)
                     }
                     written.addAndGet(len.toLong())
-                    activity.set(System.currentTimeMillis())
+                    activity.set(System.nanoTime())
                 }
 
                 override fun write(b: Int) {
@@ -125,8 +127,9 @@ class RootShell(
         }
         val watchdog = thread(name = "root-watchdog", isDaemon = true) {
             while (proc.isAlive) {
-                val now = System.currentTimeMillis()
-                if (now - activity.get() > silenceLimitMs() || now - started > totalLimitMs) {
+                val now = System.nanoTime()
+                if (TimeUnit.NANOSECONDS.toMillis(now - activity.get()) > silenceLimitMs() ||
+                    TimeUnit.NANOSECONDS.toMillis(now - started) > totalLimitMs) {
                     killed = true
                     proc.destroyForcibly()
                     break
@@ -139,12 +142,17 @@ class RootShell(
             }
         }
         try {
-            proc.inputStream.bufferedReader(Charsets.UTF_8).useLines { lines ->
-                for (l in lines) {
-                    activity.set(System.currentTimeMillis())
+            BoundedLineReader(proc.inputStream.reader(Charsets.UTF_8), MAX_OUTPUT_LINE).use { lines ->
+                while (true) {
+                    val l = lines.readLine() ?: break
+                    activity.set(System.nanoTime())
                     onLine(l)
                 }
             }
+        } catch (e: OutputLineTooLong) {
+            outputError = e.message
+            killed = true
+            proc.destroyForcibly()
         } catch (_: IOException) {
             // Killed or cancelled: the stream simply ends.
         } finally {
@@ -163,11 +171,17 @@ class RootShell(
             stderr = synchronized(stderr) { stderr.toString() },
             cancelled = cancelled,
             killed = killed,
-            error = feedError.get(),
+            error = feedError.get() ?: outputError,
             written = written.get(),
         )
     }
 
     /** Writing to su's stdin failed: root closed it or ended. */
     private class PipeClosed(cause: IOException) : IOException(cause.message, cause)
+
+    private companion object {
+        // Check files are base64 wrapped; allow unusually long tool output without
+        // letting a single malformed protocol line consume all manager memory.
+        const val MAX_OUTPUT_LINE = 1024 * 1024
+    }
 }

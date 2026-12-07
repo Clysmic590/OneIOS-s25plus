@@ -125,6 +125,17 @@ class LogTrimTest {
         assertFalse(LogTrim.shorten(bare, File(tmp.root, "bare-short.zip")))
     }
 
+    @Test
+    fun oversizedAutoReturnLogDoesNotGetLoadedIntoMemory() {
+        val full = tmp.newFile("oversized.zip")
+        ZipOutputStream(full.outputStream()).use { z ->
+            z.putNextEntry(ZipEntry("bundle/stage/oneos_auto_return.log"))
+            z.write(ByteArray(2 * 1024 * 1024 + 1) { 'x'.code.toByte() })
+            z.closeEntry()
+        }
+        assertFalse(LogTrim.shorten(full, File(tmp.root, "oversized-short.zip")))
+    }
+
     /** A real bundle, when one is named: how much the short log keeps (prints only). */
     @Test
     fun realBundleWhenGiven() {

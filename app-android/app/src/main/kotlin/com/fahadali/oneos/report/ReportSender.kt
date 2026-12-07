@@ -116,6 +116,9 @@ object ReportSender {
         try {
             c.requestMethod = "POST"
             c.doOutput = true
+            // A redirect could send the report and its upload key to another host.
+            // The configured report endpoint must handle the request itself.
+            c.instanceFollowRedirects = false
             c.connectTimeout = 20_000
             c.readTimeout = 120_000
             c.setFixedLengthStreamingMode(length)
@@ -123,7 +126,16 @@ object ReportSender {
             c.setRequestProperty("X-OneOS-Key", BuildConfig.REPORT_KEY)
             c.outputStream.use(body)
             val code = c.responseCode
-            val text = (if (code < 400) c.inputStream else c.errorStream)?.use { it.readBytes().decodeToString().take(2_000) }.orEmpty()
+            val text = (if (code < 400) c.inputStream else c.errorStream)?.bufferedReader()?.use { reader ->
+                val chars = CharArray(2_000)
+                var count = 0
+                while (count < chars.size) {
+                    val n = reader.read(chars, count, chars.size - count)
+                    if (n <= 0) break
+                    count += n
+                }
+                String(chars, 0, count)
+            }.orEmpty()
             return code to text
         } finally {
             c.disconnect()
