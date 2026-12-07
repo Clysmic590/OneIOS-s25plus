@@ -3,6 +3,8 @@ package com.fahadali.oneos.ui
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.RenderEffect
+import android.graphics.Shader
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
@@ -101,7 +103,17 @@ class OneiosActivity : EdgeToEdgeActivity() {
         }
         findViewById<OsArtworkView>(R.id.environment_artwork).bindArtwork(R.drawable.os_oneios)
         findViewById<TextView>(R.id.environment_title).text = getString(R.string.oneios_title)
-        if (oneiosManager) findViewById<View>(R.id.oneios_more).setOnClickListener { showMore(it) }
+        if (oneiosManager) {
+            findViewById<View>(R.id.oneios_more).setOnClickListener { showMore(it) }
+            blurGlassDecoration("oneios_menu_blur", 9f)
+            blurGlassDecoration("oneios_action_blur", 12f)
+        }
+    }
+
+    private fun blurGlassDecoration(tag: String, radiusDp: Float) {
+        val radius = radiusDp * resources.displayMetrics.density
+        findViewById<View>(R.id.environment_window).findViewWithTag<View>(tag)
+            ?.setRenderEffect(RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP))
     }
 
     private fun showMore(anchor: View) {

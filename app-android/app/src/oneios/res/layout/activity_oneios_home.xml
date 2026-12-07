@@ -36,19 +36,26 @@
                     android:textColor="?android:attr/textColorPrimary"
                     android:textSize="18sp"
                     android:fontFamily="sans-serif-medium" />
-                <TextView
+                <FrameLayout
                     android:id="@id/oneios_more"
-                    android:layout_width="44dp"
-                    android:layout_height="44dp"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
                     android:layout_gravity="end|center_vertical"
-                    android:background="@drawable/oneios_menu_glass"
                     android:clickable="true"
                     android:contentDescription="More options"
                     android:focusable="true"
-                    android:gravity="center"
-                    android:text="&#x2026;"
-                    android:textColor="?android:attr/textColorPrimary"
-                    android:textSize="26sp" />
+                    android:foreground="@drawable/oneios_menu_glass">
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:background="@drawable/oneios_menu_bloom"
+                        android:importantForAccessibility="no"
+                        android:tag="oneios_menu_blur" />
+                    <com.fahadali.oneos.ui.OneiosMenuDots
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:importantForAccessibility="no" />
+                </FrameLayout>
             </FrameLayout>
 
             <FrameLayout

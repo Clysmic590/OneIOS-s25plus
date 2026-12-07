@@ -7,7 +7,6 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RadialGradient
 import android.graphics.LinearGradient
-import android.graphics.RenderEffect
 import android.graphics.Shader
 import android.os.SystemClock
 import android.util.AttributeSet
@@ -19,12 +18,6 @@ class OneiosHeroBackdrop @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
 ) : View(context, attrs) {
-    init {
-        // Blur this artwork layer only; the iOS 27 title and status are separate, sharp views.
-        val radius = 14f * resources.displayMetrics.density
-        setRenderEffect(RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP))
-    }
-
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
     private val shaderMatrix = Matrix()
     private val startedAt = SystemClock.uptimeMillis()

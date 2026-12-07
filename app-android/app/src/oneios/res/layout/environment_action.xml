@@ -11,10 +11,18 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:elevation="12dp">
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="60dp"
+            android:layout_gravity="center"
+            android:background="@drawable/oneios_action_bloom"
+            android:importantForAccessibility="no"
+            android:tag="oneios_action_blur" />
         <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/environment_boot"
             android:layout_width="match_parent"
             android:layout_height="52dp"
+            android:layout_gravity="center"
             android:background="@drawable/oneios_action_glass"
             android:fontFamily="sans-serif-medium"
             android:textAllCaps="false"
