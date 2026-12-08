@@ -7,6 +7,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
@@ -14,13 +15,13 @@ import androidx.appcompat.content.res.AppCompatResources
 import androidx.appcompat.widget.SeslProgressBar
 import androidx.core.widget.NestedScrollView
 import com.fahadali.oneos.R
+import com.fahadali.oneos.BuildConfig
 import com.fahadali.oneos.core.root.OneiosFlow
 import com.fahadali.oneos.session.OneiosJob
-import dev.oneuiproject.oneui.widget.CardItemView
 
 /**
  * Set up iOS 27 (docs/oneios.md, "In the app"): the Android systems' Setting up screen
- * (activity_setup_progress, setup_progress_screen, the same step rows, rings and footer) for the iOS
+ * with its own OneiOS layout for the iOS
  * system's steps ([OneiosFlow]): check this phone, get the OneiOS runtime, import the iOS image set,
  * iOS's data, the last check before the switch. The title says what to do now, the footer's main
  * button does it (one action), the steps say what is done and with which versions and checks, and the
@@ -30,15 +31,15 @@ import dev.oneuiproject.oneui.widget.CardItemView
 class OneiosSetupActivity : EdgeToEdgeActivity() {
     private lateinit var picker: OneiosPicker
     private var unsubscribe: (() -> Unit)? = null
-    private var stepRows: List<Pair<OneiosFlow.Step, CardItemView>> = emptyList()
+    private var stepRows: List<Pair<OneiosFlow.Step, View>> = emptyList()
     private var stopping = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         OneiosToolActivity.askNotifications(this, savedInstanceState)
         picker = OneiosPicker(this, savedInstanceState)
-        setContentView(R.layout.activity_setup_progress)
-        layoutInflater.inflate(R.layout.setup_progress_screen, findViewById<FrameLayout>(R.id.fragment_container), true)
+        setContentView(R.layout.oneios_setup_window)
+        layoutInflater.inflate(R.layout.oneios_setup_screen, findViewById<FrameLayout>(R.id.fragment_container), true)
         findViewById<View>(R.id.setup_window).setOnApplyWindowInsetsListener { root, insets ->
             val bars = insets.getInsets(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout())
             root.setPadding(bars.left, bars.top, bars.right, bars.bottom)
@@ -52,19 +53,25 @@ class OneiosSetupActivity : EdgeToEdgeActivity() {
         findViewById<NestedScrollView>(R.id.setup_scroll).apply {
             isNestedScrollingEnabled = false
             clipToPadding = false
-            seslSetFadingEdgeEnabled(true)
-            seslSetFadingEdgeColor(getColor(R.color.oneos_page_background))
-            seslSetFadingEdgeWindowBottomAlignment(false)
-            seslSetAllowTopFadingEdgeWithoutEdgeToEdge(true)
+            seslSetFadingEdgeEnabled(false)
         }
-        findViewById<OsArtworkView>(R.id.setup_artwork).bindArtwork(R.drawable.os_oneios)
+        findViewById<OsArtworkView>(R.id.setup_artwork)?.bindArtwork(R.drawable.os_oneios)
         val steps = findViewById<LinearLayout>(R.id.setup_steps)
-        Cards.round(steps)
-        stepRows = OneiosFlow.Step.entries.map { step ->
-            step to (Cards.row(steps, R.drawable.ic_oneos_step_pending, OneiosActions.stepTitle(this, step)) as CardItemView).apply {
-                isClickable = false
-                isFocusable = false
+        stepRows = OneiosFlow.Step.entries.mapIndexed { index, step ->
+            val row = layoutInflater.inflate(R.layout.oneios_setup_step, steps, false)
+            row.findViewById<TextView>(R.id.setup_step_title).text = OneiosActions.stepTitle(this, step)
+            row.findViewById<ImageView>(R.id.setup_step_icon).setImageResource(R.drawable.ic_oneos_step_pending)
+            steps.addView(row)
+            if (index < OneiosFlow.Step.entries.lastIndex && BuildConfig.APPLICATION_ID.endsWith(".oneios")) {
+                val divider = View(this).apply {
+                    setBackgroundColor(getColor(R.color.oneos_text_secondary))
+                    alpha = 0.25f
+                }
+                steps.addView(divider, LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, (resources.displayMetrics.density).toInt().coerceAtLeast(1),
+                ).apply { marginStart = (62 * resources.displayMetrics.density).toInt() })
             }
+            step to row
         }
         if (!resources.getBoolean(R.bool.home_two_pane)) findViewById<View>(R.id.setup_title).visibility = View.GONE
     }
@@ -151,14 +158,17 @@ class OneiosSetupActivity : EdgeToEdgeActivity() {
                 r.mark == OneiosFlow.Mark.NEXT -> OneiosActions.stepAbout(this, step)
                 else -> r.line
             }
-            row.summary = summary
-            row.icon = when (r.mark) {
+            row.findViewById<TextView>(R.id.setup_step_detail).apply {
+                text = summary
+                visibility = if (summary.isNullOrEmpty()) View.GONE else View.VISIBLE
+            }
+            row.findViewById<ImageView>(R.id.setup_step_icon).setImageDrawable(when (r.mark) {
                 OneiosFlow.Mark.RUNNING -> StepRingDrawable(this, if (s.copying && s.total > 0) (s.done.toFloat() / s.total).coerceIn(0f, 1f) else null)
                 OneiosFlow.Mark.DONE -> AppCompatResources.getDrawable(this, R.drawable.ic_setup_complete)
                 OneiosFlow.Mark.FAILED -> AppCompatResources.getDrawable(this, R.drawable.oneos_badge_warn)
                 OneiosFlow.Mark.NEXT -> AppCompatResources.getDrawable(this, R.drawable.ic_oneos_step_current)
                 OneiosFlow.Mark.PENDING -> AppCompatResources.getDrawable(this, R.drawable.ic_oneos_step_pending)
-            }
+            })
             row.contentDescription = OneiosActions.stepTitle(this, step) + ", " + getString(
                 when (r.mark) {
                     OneiosFlow.Mark.DONE -> R.string.setup_state_done

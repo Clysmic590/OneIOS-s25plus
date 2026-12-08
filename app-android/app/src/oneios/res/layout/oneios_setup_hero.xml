@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/setup_hero"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/oneios_hero"
+    android:clipToOutline="true">
+    <com.fahadali.oneos.ui.OneiosHeroBackdrop
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no" />
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:paddingHorizontal="28dp"
+        android:paddingTop="30dp"
+        android:paddingBottom="26dp">
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="iOS 27"
+            android:textColor="@color/oneios_hero_text"
+            android:textSize="54sp"
+            android:letterSpacing="-0.055"
+            android:fontFamily="sans-serif-medium" />
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/oneios_manager_heading"
+            android:textColor="@color/oneios_hero_subtitle"
+            android:textSize="16sp" />
+        <Space
+            android:layout_width="1dp"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+        <TextView
+            android:id="@+id/setup_artwork_state"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="12dp"
+            android:textColor="@color/oneios_hero_text"
+            android:textSize="17sp"
+            android:fontFamily="sans-serif-medium" />
+        <androidx.appcompat.widget.SeslProgressBar
+            android:id="@+id/setup_linear_progress"
+            style="@style/Widget.AppCompat.ProgressBar.Horizontal"
+            android:layout_width="match_parent"
+            android:layout_height="4dp"
+            android:max="100"
+            android:progressTint="#D5E9FF"
+            android:progressBackgroundTint="#55FFFFFF"
+            android:indeterminateTint="#D5E9FF" />
+    </LinearLayout>
+</FrameLayout>
