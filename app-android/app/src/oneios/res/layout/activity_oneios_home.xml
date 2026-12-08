@@ -50,6 +50,7 @@
                         android:layout_height="match_parent"
                         android:background="@drawable/oneios_menu_bloom"
                         android:importantForAccessibility="no"
+                        android:layout_margin="6dp"
                         android:tag="oneios_menu_blur" />
                     <com.fahadali.oneos.ui.OneiosMenuDots
                         android:layout_width="match_parent"

@@ -13,8 +13,9 @@
         android:elevation="12dp">
         <View
             android:layout_width="match_parent"
-            android:layout_height="60dp"
+            android:layout_height="40dp"
             android:layout_gravity="center"
+            android:layout_marginHorizontal="12dp"
             android:background="@drawable/oneios_action_bloom"
             android:importantForAccessibility="no"
             android:tag="oneios_action_blur" />

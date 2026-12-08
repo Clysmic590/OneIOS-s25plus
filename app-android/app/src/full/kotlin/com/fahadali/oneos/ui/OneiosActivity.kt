@@ -105,15 +105,15 @@ class OneiosActivity : EdgeToEdgeActivity() {
         findViewById<TextView>(R.id.environment_title).text = getString(R.string.oneios_title)
         if (oneiosManager) {
             findViewById<View>(R.id.oneios_more).setOnClickListener { showMore(it) }
-            blurGlassDecoration("oneios_menu_blur", 9f)
-            blurGlassDecoration("oneios_action_blur", 12f)
+            blurGlassDecoration("oneios_menu_blur", 4f)
+            blurGlassDecoration("oneios_action_blur", 6f)
         }
     }
 
     private fun blurGlassDecoration(tag: String, radiusDp: Float) {
         val radius = radiusDp * resources.displayMetrics.density
         findViewById<View>(R.id.environment_window).findViewWithTag<View>(tag)
-            ?.setRenderEffect(RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP))
+            ?.setRenderEffect(RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.DECAL))
     }
 
     private fun showMore(anchor: View) {
