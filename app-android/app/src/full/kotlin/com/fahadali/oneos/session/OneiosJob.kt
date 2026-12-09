@@ -325,6 +325,16 @@ object OneiosJob : BackgroundJob<OneiosJob.State>(State(), "oneos-oneios") {
      * The session scripts and OneOS's boot screen files this build pins: they are small, and always this app's.
      * Root stages them with every import and before every switch.
      */
+    internal fun kernelInputs(app: Context): List<OneiosImport.Script> {
+        val pins = BuildConfig.ONEIOS_KB_SHA256.split(',').map { it.substringBefore('=') to it.substringAfter('=') }
+        if (pins.map { it.first } != OneiosRoot.KB_FILES) throw Failed("the kernel pairing files in the app are not the pinned ones")
+        return pins.map { (name, pin) ->
+            val bytes = app.assets.open("oneios/$name").use { it.readBytes() }
+            if (Hashes.sha256(bytes) != pin) throw Failed("$name in the app is not the pinned one")
+            OneiosImport.Script(name, bytes, pin)
+        }
+    }
+
     private fun sessionFiles(app: Context): List<OneiosImport.Script> {
         val boot = BuildConfig.ONEIOS_BOOT_SCREEN_SHA256.split(',').map { it.substringBefore('=') to it.substringAfter('=') }
         if (boot.map { it.first } != OneiosRoot.BOOT_SCREEN_FILES) throw Failed("the boot screen files in the app are not the pinned ones")
@@ -337,7 +347,7 @@ object OneiosJob : BackgroundJob<OneiosJob.State>(State(), "oneos-oneios") {
             val b = app.assets.open("oneios/$name").use { it.readBytes() }
             if (Hashes.sha256(b) != pin) throw Failed("$name in the app is not the pinned one")
             OneiosImport.Script(name, b, pin)
-        }
+        } + kernelInputs(app)
     }
 
     private fun stage(app: Context, kind: OneiosKind, open: () -> InputStream): OneiosManifest {

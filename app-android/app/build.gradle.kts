@@ -616,6 +616,9 @@ android {
             buildConfigField("String", "ONEIOS_APPROVED_CODES", "\"${oneiosApprovedCodes.joinToString(",")}\"")
             // "<name>=<sha256>" of each boot screen file, in OneiosRoot.BOOT_SCREEN_FILES' order.
             buildConfigField("String", "ONEIOS_BOOT_SCREEN_SHA256", "\"${oneiosBootScreen.entries.joinToString(",") { "${it.key}=${sha256(it.value)}" }}\"")
+            val kbNames = listOf("profile.toml", "reviewed.json", "lead.json", "user.json", "pairs.json", "stubs.json", "match/fixtures/fileset-23F84-symbols.json", "match/fixtures/fileset-24A446-symbols.json", "kb.json")
+            val kbDir = file("src/full/assets/oneios/kb")
+            buildConfigField("String", "ONEIOS_KB_SHA256", "\"${kbNames.joinToString(",") { "kb/$it=${sha256(File(kbDir, it))}" }}\"")
             if (seriesId != null) versionNameSuffix = "-$seriesId"
             for ((id, _) in packageSets) {
                 val f = File(packagesDir, "$id.sha256")

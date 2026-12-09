@@ -274,12 +274,24 @@ do_script() {
         # which the session's namespace has read-only, like the two scripts.
         # (0644, the modes the Android guests' stage gives them: app_process loads the dex as it does there.)
         boot_status.sh|OneOSBootStatus.dex|oneos_boot_icon.png) to="$STAGE/bin/$1"; mode=0644 ;;
+        kb/profile.toml|kb/reviewed.json|kb/lead.json|kb/user.json|kb/pairs.json|kb/stubs.json|kb/kb.json|kb/match/fixtures/fileset-23F84-symbols.json|kb/match/fixtures/fileset-24A446-symbols.json) to="$STAGE/$1"; mode=0600; kb_file=1 ;;
         *) usage "script: '$1'" ;;
     esac
     is_dec "$2" && [ "$2" -ge 1 ] && [ "$2" -le $SCRIPT_MAX ] || usage "script: size '$2'"
     is_hex64 "$3" || usage "script: SHA-256"
     stage_ok
     session_open && refuse "an iOS session is running: return to One UI first"
+    if [ "${kb_file:-0}" = 1 ]; then
+        for d in "$STAGE/kb" "$STAGE/kb/match" "$STAGE/kb/match/fixtures"; do
+            case "$to" in
+                "$d"/*)
+                    [ ! -L "$d" ] || refuse "$d is a link"
+                    [ -d "$d" ] || { mkdir "$d" && own "$d" 0700; } || die "could not make $d"
+                    mine "$d" || refuse "$d is not root's"
+                    ;;
+            esac
+        done
+    fi
     [ -d "${to%/*}" ] && mine "${to%/*}" || refuse "${to%/*} is missing or not root's"
     [ ! -L "$to" ] || refuse "$to is a link"
     take "$to" "$2" "$3" "$mode"

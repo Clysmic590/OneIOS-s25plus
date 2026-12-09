@@ -29,8 +29,15 @@ object OneiosRoot {
      */
     val BOOT_SCREEN_FILES: List<String> = listOf("boot_status.sh", "OneOSBootStatus.dex", "oneos_boot_icon.png")
 
+    /** Pinned kernel pairing inputs for the iOS 27.0.1 image builder. */
+    val KB_FILES: List<String> = listOf(
+        "kb/profile.toml", "kb/reviewed.json", "kb/lead.json", "kb/user.json",
+        "kb/pairs.json", "kb/stubs.json", "kb/match/fixtures/fileset-23F84-symbols.json",
+        "kb/match/fixtures/fileset-24A446-symbols.json", "kb/kb.json",
+    )
+
     /** Everything the `script` verb takes: staged with every import and before every switch. */
-    val SESSION_FILES: List<String> = SESSION_SCRIPTS + BOOT_SCREEN_FILES
+    val SESSION_FILES: List<String> = SESSION_SCRIPTS + BOOT_SCREEN_FILES + KB_FILES
 
     enum class Stdin { NONE, SCRIPT, DATA }
 

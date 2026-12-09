@@ -1,0 +1,17 @@
+{
+ "build": "24A446",
+ "device": "iPhone18,2",
+ "files": {
+  "lead.json": "192d7cf4962b071ec497d730415ce142bcdf14e1e7118f47a28183b3bc01324e",
+  "match/fixtures/fileset-23F84-symbols.json": "63ebc5b6e549baf22898a070b7c2f9ebe8aa27505cd5effd9facf2c77f9ef644",
+  "match/fixtures/fileset-24A446-symbols.json": "026fb497af4d9bc3afc28b6a22be3210ba52ae0c4b5193ce9b34a4b72792b5d8",
+  "pairs.json": "1496e156d0d42a1e3245819ec90e4c88154d15f8b7749dbd14e9d7dee8fa187f",
+  "profile.toml": "9b2fd82ca0e1a9eb511620b1a18c68b584a9efedc8b8af9e904302c1f7f189c1",
+  "reviewed.json": "f5df7b5d106618de278d30ff36b4a345304e87a3b5aaa74175dd2092762278ac",
+  "stubs.json": "fc42bd4380abe035026b166c4bbf74e6e1f51b800e056115ec8b38246058e00c",
+  "user.json": "cee3f3f19b31529ed76dd7676fb1560c2065afe5502c7cb0b10b3c932cb964d4"
+ },
+ "kb": 2,
+ "kernelcache_sha256": "349c4692a6a85df0d396681f28d2d48dc04b95c6d60df0f94d84501e3d0c57e3",
+ "profile": "profile.toml"
+}

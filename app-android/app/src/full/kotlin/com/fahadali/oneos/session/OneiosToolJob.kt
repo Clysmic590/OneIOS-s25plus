@@ -144,6 +144,13 @@ object OneiosToolJob : BackgroundJob<OneiosToolJob.State>(State(), "oneos-oneios
         try {
             // This build's root script in the stage first (status installs it, as the checks do).
             root(app, OneiosRoot.Verb.STATUS, emptyList(), 180_000)?.let { return problem(it) }
+            if (flow == Flow.MAKE_IMAGE) {
+                for (file in OneiosJob.kernelInputs(app)) {
+                    if (stop) return problem("stopped")
+                    root(app, OneiosRoot.Verb.SCRIPT, listOf(file.name, file.bytes.size.toString(), file.sha256), 120_000, file.bytes)
+                        ?.let { return problem(it) }
+                }
+            }
             val s = OneiosToolSession(
                 OneiosRoot.launcher(OneiosRoot.Verb.TOOL, listOf(flow.mode), BuildConfig.ONEIOS_ROOT_SHA256, BuildConfig.ONEIOS_ROOT_BYTES),
                 backstop = { root(app, OneiosRoot.Verb.UNTOOL, emptyList(), 60_000) },
@@ -298,12 +305,12 @@ object OneiosToolJob : BackgroundJob<OneiosToolJob.State>(State(), "oneos-oneios
     }
 
     /** One root verb of oneios_root.sh; null when it worked, else why not. */
-    private fun root(app: Context, verb: OneiosRoot.Verb, args: List<String>, limitMs: Long): String? = try {
+    private fun root(app: Context, verb: OneiosRoot.Verb, args: List<String>, limitMs: Long, data: ByteArray? = null): String? = try {
         val command = OneiosRoot.launcher(verb, args, BuildConfig.ONEIOS_ROOT_SHA256, BuildConfig.ONEIOS_ROOT_BYTES)
         val input = if (verb.stdin == OneiosRoot.Stdin.SCRIPT) {
             val script = OneiosJob.rootScript(app)
             RootShell.Feed { it.write(script) }
-        } else null
+        } else if (verb.stdin == OneiosRoot.Stdin.DATA && data != null) RootShell.Feed { it.write(data) } else null
         val reply = RootReply()
         val end = RootShell(command).run(input, { reply.accept(it) }, { limitMs }, limitMs)
         if (end.exitCode == 0 && reply.ok != null && end.error == null) null
