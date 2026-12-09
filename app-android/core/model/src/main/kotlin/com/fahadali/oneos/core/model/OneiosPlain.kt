@@ -137,6 +137,15 @@ object OneiosPlain {
             "this oneios build supports only" in p || "galaxy s24 ultra" in p -> m(
                 "iOS 27 isn't for this phone", "This build supports the Galaxy S25 (SM-S931), S25+ (SM-S936), S25 Ultra (SM-S938), and the experimental CPU-rendered Galaxy S24 and S24+ Exynos (SM-S921/e1s and SM-S926/e2s).", OneiosFix.NONE, OneiosPart.PHONE,
             )
+            "this phone has no readable serial for tester approval" in p -> m(
+                "Can't identify this test phone", "This phone did not provide a serial for the tester request code.", OneiosFix.NONE, OneiosPart.PHONE,
+            )
+            "this build has no tester approvals" in p -> m(
+                "This build has no tester approvals", "Install a OneiOS manager build with your request code approved.", OneiosFix.NONE, OneiosPart.PHONE,
+            )
+            "this phone is awaiting tester approval" in p -> m(
+                "Tester approval is pending", "Share the request code shown below with the tester manager.", OneiosFix.NONE, OneiosPart.PHONE,
+            )
             "not running as root" in p || "su could not be started" in p || p == "root did not answer in time" || p == "no answer from root" ||
                 p == "stopped before it finished" || p.startsWith("exit ") -> m(
                 "Allow root access", "Open your root app and allow OneOS, then check again.", OneiosFix.CHECK_AGAIN, OneiosPart.PHONE,
