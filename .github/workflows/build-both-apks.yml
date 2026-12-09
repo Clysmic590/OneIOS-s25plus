@@ -52,13 +52,21 @@ jobs:
         working-directory: app-android
         run: |
           export JAVA_HOME="${JAVA_HOME_21_X64:-$JAVA_HOME}"
+          set -o pipefail
           bash ./gradlew --no-daemon --console=plain --max-workers=3 :core:root:testDebugUnitTest \
             --tests 'com.fahadali.oneos.core.root.OneiosFlowTest' \
             --tests 'com.fahadali.oneos.core.root.PackagesTest' \
             --tests 'com.fahadali.oneos.core.root.OneiosScriptTest.statusLinesParse' \
             --tests 'com.fahadali.oneos.core.root.OneiosScriptTest.theSwitchRefusesOtherPhones' \
             --tests 'com.fahadali.oneos.core.root.OneiosScriptTest.theSwitchRefusesBeforeItChangesAnything' \
-            --tests 'com.fahadali.oneos.core.root.OneiosScriptTest.theBootScreenFilesAreStagedWhereTheGuestCannotWrite'
+            --tests 'com.fahadali.oneos.core.root.OneiosScriptTest.theBootScreenFilesAreStagedWhereTheGuestCannotWrite' 2>&1 | tee ../access-tests.log
+      - name: Show access test failure in summary
+        if: failure()
+        run: |
+          if [ -f access-tests.log ]; then
+            echo '### OneiOS access test output' >> "$GITHUB_STEP_SUMMARY"
+            tail -n 120 access-tests.log >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Build both installable app variants
         working-directory: app-android
         env:
