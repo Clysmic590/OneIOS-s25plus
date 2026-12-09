@@ -466,7 +466,7 @@ clocks_tops() {
     # The mark first: from here the return writes One UI's values back.
     echo "$(date +%s)" > "$CTL/clocks.set"
     case "$(getprop ro.product.model)" in
-        SM-S921*|SM-S931*|SM-S936*|SM-S938*) preserve_max=1 ;;
+        SM-S921*|SM-S926*|SM-S931*|SM-S936*|SM-S938*) preserve_max=1 ;;
         *) preserve_max=0 ;;
     esac
     while read -r node old new; do
@@ -552,7 +552,8 @@ case "$MODE" in
     --usb-watch)
         # The session's USB watcher, started once One UI's framework is stopped
         # (above, "USB AND ADB DURING A SESSION"); its lines go to control/usb.log.
-        # Every 3 s it reads the gadget and logs it when it changed; at most one
+        # Every 3 s it checks the cable; full gadget state is sampled on a cable
+        # change and every tenth poll, then logged when changed; at most one
         # repair every 21 s, in this order: adbd not running (ctl.start adbd); adb
         # gone from sys.usb.config (One UI's value again); the UDC file empty while
         # One UI had it bound (One UI's controller written); a cable in for 15 s
@@ -579,12 +580,16 @@ case "$MODE" in
         act() { [ "$REPAIR" = 1 ] || return 0; "$@"; }
         udc_put() { [ "$REPAIR" = 1 ] || return 0; echo "$1" 2>/dev/null > "$UDC_FILE"; }
         usay "watching every ${EVERY} s: keeps config $CFG, adbd and UDC ${CTRL:-?} (bound '${BOUND}' at the switch), repairs $([ "$REPAIR" = 1 ] && echo on || echo off)"
-        last=""; n=0; fix=-100; plug=0; tries=0; cable0=""
+        last=""; was_cable=-; n=0; fix=-100; plug=0; tries=0; cable0=""
         while [ ! -e "$CTL/usb-watch.off" ]; do
-            case "$(cat "$CTL/state" 2>/dev/null)" in returning|returned|failed) usay "the session is over: the watcher ends"; exit 0 ;; esac
-            now=$(usb_now)
-            [ "$now" = "$last" ] || { usay "$now"; last=$now; }
-            cable=$(usb_read "$T/sys/class/power_supply/usb/online")
+            state=""; IFS= read -r state 2>/dev/null < "$CTL/state" || :
+            case "$state" in returning|returned|failed) usay "the session is over: the watcher ends"; exit 0 ;; esac
+            cable=""; IFS= read -r cable 2>/dev/null < "$T/sys/class/power_supply/usb/online" || :
+            if [ "$cable" != "$was_cable" ] || [ $((n % 10)) = 0 ]; then
+                now=$(usb_now)
+                [ "$now" = "$last" ] || { usay "$now"; last=$now; }
+                was_cable=$cable
+            fi
             if [ "$cable" = 1 ] && [ "$cable0" != 1 ]; then plug=$n; tries=0; fi
             cable0=$cable
             if [ $((n - fix)) -ge 7 ]; then
@@ -730,7 +735,7 @@ case "$MODE" in
                 set -- --ram auto --set ram-percent=60 --set host-mem-log=5
                 echo "oneios inner: S25 guest RAM capped at 60% of host RAM (6.5 GiB on the 12 GB models)"
                 ;;
-            e1s:SM-S921*)
+            e1s:SM-S921*|e2s:SM-S926*)
                 gpu_mode=2d
                 # The Exynos 2400 has Xclipse rather than KGSL/Adreno. Keep enough memory for One UI's frozen
                 # services and use only the always-present virtio scanout until an Xclipse renderer exists.
@@ -774,8 +779,10 @@ case "$MODE" in
                 if e=$(printf V 2>&1 > "$wd"); then now="$now $wd:written"; else now="$now $wd:refused($e)"; fi
             done
             for w in /sys/class/watchdog/watchdog*; do
-                [ "$(cat "$w/state" 2>/dev/null)" = active ] || continue
-                case "$(cat "$w/identity" 2>/dev/null)" in *[Ss]oft*) ;; *) continue ;; esac
+                ws=""; IFS= read -r ws 2>/dev/null < "$w/state" || :
+                [ "$ws" = active ] || continue
+                wi=""; IFS= read -r wi 2>/dev/null < "$w/identity" || :
+                case "$wi" in *[Ss]oft*) ;; *) continue ;; esac
                 d=/dev/${w##*/}
                 [ -c "$d" ] || continue
                 if e=$(printf V 2>&1 > "$d"); then now="$now $d:kicked"; else now="$now $d:refused($e)"; fi
@@ -963,7 +970,7 @@ case "$MODE" in
             hard_reboot oneios-watcher-failsafe "oneios_return.sh ended with $rc in state '$(cat "$CTL/state" 2>/dev/null)'"
         }
         t=0
-        while [ "$(cat "$CTL/state" 2>/dev/null)" = starting ]; do
+        while state=""; IFS= read -r state 2>/dev/null < "$CTL/state" || :; [ "$state" = starting ]; do
             [ -e "$SESSION/return.request" ] && SCREEN="A return to One UI was asked for" && go "return asked before xnuhost started ($(head -c 200 "$SESSION/return.request" 2>/dev/null))"
             [ $t -lt 60 ] || { SCREEN="iOS did not start within 60 s"; go "the switch did not start xnuhost within 60 s"; }
             sleep 1; t=$((t + 1))
@@ -982,7 +989,8 @@ case "$MODE" in
             # A return someone else started (the app, adb, the key readers) is
             # theirs, with its own guard. Any other state, an unreadable one
             # included, is still this session.
-            case "$(cat "$CTL/state" 2>/dev/null)" in
+            state=""; IFS= read -r state 2>/dev/null < "$CTL/state" || :
+            case "$state" in
                 returning|returned) echo "$(date '+%F %T') watcher: a return is under way or done; nothing to do"; exit 0 ;;
             esac
             [ -e "$SESSION/return.request" ] && SCREEN="A return to One UI was asked for" && go "return asked ($(head -c 200 "$SESSION/return.request" 2>/dev/null))"
@@ -1034,8 +1042,8 @@ P_DEVICE=$(getprop ro.product.device)
 P_SOC=$(getprop ro.soc.model)
 case "$P_SOC:$P_DEVICE:$P_MODEL" in
     SM8750:pa1q:SM-S931*|SM8750:pa2q:SM-S936*|SM8750:pa3q:SM-S938*) ;;
-    s5e9945:e1s:SM-S921*) ;;
-    *) refuse "this OneiOS build supports the Galaxy S25 family and the experimental CPU-rendered Galaxy S24 Exynos; this phone is ${P_MODEL:-unknown} (${P_DEVICE:-?}, ${P_SOC:-?})" ;;
+    s5e9945:e1s:SM-S921*|s5e9945:e2s:SM-S926*) ;;
+    *) refuse "this OneiOS build supports only whitelisted Galaxy S25 models and experimental CPU-rendered Galaxy S24/S24+ Exynos; this phone is ${P_MODEL:-unknown} (${P_DEVICE:-?}, ${P_SOC:-?})" ;;
 esac
 
 # The stage first: without a runtime that has xnuhost, that one line is the answer.

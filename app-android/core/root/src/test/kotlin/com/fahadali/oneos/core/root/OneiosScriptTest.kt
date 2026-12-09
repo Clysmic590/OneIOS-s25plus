@@ -606,12 +606,13 @@ class OneiosScriptTest {
         assertEquals(OneiosRoot.STAGE, "/data/local/tmp/oneios")
         assertFalse(OneiosRoot.STAGE == RootScript.STAGE)
         assertTrue(sw.contains("SM8750:pa1q:SM-S931*|SM8750:pa2q:SM-S936*|SM8750:pa3q:SM-S938*"))
+        assertTrue(sw.contains("s5e9945:e1s:SM-S921*|s5e9945:e2s:SM-S926*"))
     }
 
     @Test
     fun theSwitchRefusesOtherPhones() {
         val sw = code(switchScript).joinToString("\n")
-        assertTrue(sw.contains("refuse \"this OneiOS build supports only the Galaxy S25, S25+, and S25 Ultra"))
+        assertTrue(sw.contains("refuse \"this OneiOS build supports only whitelisted Galaxy S25 models"))
     }
 
     /** Every refusal of the switch comes before its first change: nothing above "THE SESSION" stops or starts anything. */

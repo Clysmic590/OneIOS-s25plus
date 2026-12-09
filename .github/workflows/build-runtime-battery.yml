@@ -11,6 +11,7 @@ on:
       - patches/s25-gestures-0.1.72.patch
       - patches/s25-custom-display.patch
       - patches/s25-local-tuning.patch
+      - patches/s25-upstream-fence-buckets.patch
   workflow_dispatch:
 
 permissions:
@@ -21,7 +22,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
-      VERSION: 0.1.74-s25custom
+      VERSION: 0.1.76-s25whitelist
     steps:
       - uses: actions/checkout@v4
       - name: Check out OneiOS source
@@ -33,7 +34,7 @@ jobs:
           fetch-depth: 1
       - name: Apply S25 runtime patches
         run: |
-          sed -i 's/\r$//' patches/s25-plus-runtime.patch patches/s25-family-battery-0.1.56.patch patches/s25-imageset-api-0.1.56.patch patches/s25-memory-0.1.68.patch patches/s25-gpu-sync-0.1.70.patch patches/s25-gestures-0.1.72.patch patches/s25-custom-display.patch patches/s25-local-tuning.patch
+          sed -i 's/\r$//' patches/s25-plus-runtime.patch patches/s25-family-battery-0.1.56.patch patches/s25-imageset-api-0.1.56.patch patches/s25-memory-0.1.68.patch patches/s25-gpu-sync-0.1.70.patch patches/s25-gestures-0.1.72.patch patches/s25-custom-display.patch patches/s25-local-tuning.patch patches/s25-upstream-fence-buckets.patch
           # The battery patch below carries the final complete versions of these two files.
           # Exclude their older copies from the broad runtime patch instead of applying overlapping diffs twice.
           git -C source apply \
@@ -46,6 +47,8 @@ jobs:
           git -C source apply ../patches/s25-gestures-0.1.72.patch
           git -C source apply ../patches/s25-custom-display.patch
           git -C source apply ../patches/s25-local-tuning.patch
+          git -C source apply --check ../patches/s25-upstream-fence-buckets.patch
+          git -C source apply ../patches/s25-upstream-fence-buckets.patch
           grep -q 'kEdgeBottom=96' source/tools/oneios-tool/crates/oneios-kernel/src/staged/hid.rs
       - name: Check out the source of the previously bundled kernel
         uses: actions/checkout@v4

@@ -37,7 +37,7 @@ object OneiosSystem {
 
     val PROFILE_IDS: Set<String> = setOf(
         Profiles.ID_S_8750, Profiles.ID_S_PLUS_8750, Profiles.ID_S_ULTRA_8750,
-        Profiles.ID_S_9945,
+        Profiles.ID_S_9945, Profiles.ID_S_PLUS_9945,
     )
 
     const val R_NOT_THIS_PHONE = "oneios-not-this-phone"
@@ -59,7 +59,7 @@ object OneiosSystem {
         !offeredOn(profile) -> Finding(
             GATE_ID, Level.BLOCK, "$NAME is unavailable on this phone",
             "This build supports the Galaxy S25 (SM-S931), S25+ (SM-S936), S25 Ultra (SM-S938), and the " +
-                "experimental CPU-rendered Galaxy S24 Exynos (SM-S921/e1s).",
+                "experimental CPU-rendered Galaxy S24 and S24+ Exynos (SM-S921/e1s and SM-S926/e2s).",
             R_NOT_THIS_PHONE,
         )
         !ticked -> Finding(GATE_ID, Level.WARN, "$NAME is experimental", ACK, R_EXPERIMENTAL)

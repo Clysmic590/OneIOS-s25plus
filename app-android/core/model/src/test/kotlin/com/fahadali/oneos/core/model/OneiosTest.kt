@@ -52,7 +52,7 @@ class OneiosTest {
     @Test
     fun theGalaxyS25FamilyAndCpuRenderedS24ExynosAreOffered() {
         for (p in Profiles.BUILT_IN) {
-            assertEquals(p.id, p.id in setOf(Profiles.ID_S_8750, Profiles.ID_S_PLUS_8750, Profiles.ID_S_ULTRA_8750, Profiles.ID_S_9945), OneiosSystem.offeredOn(p))
+            assertEquals(p.id, p.id in setOf(Profiles.ID_S_8750, Profiles.ID_S_PLUS_8750, Profiles.ID_S_ULTRA_8750, Profiles.ID_S_9945, Profiles.ID_S_PLUS_9945), OneiosSystem.offeredOn(p))
         }
         assertFalse(OneiosSystem.offeredOn(null))
         assertEquals("SM-S931", Profiles.S_8750.modelPrefix)
@@ -65,6 +65,7 @@ class OneiosTest {
         assertTrue(OneiosSystem.offeredOn("SM-S938U1", "pa3q", "SM8750"))
         assertTrue(OneiosSystem.offeredOn("SM-S921B", "e1s", "s5e9945"))
         assertTrue(OneiosSystem.offeredOn("SM-S921N", "e1s", "s5e9945"))
+        assertTrue(OneiosSystem.offeredOn("SM-S926B", "e2s", "s5e9945"))
         // The same model number on another chip or codename is not that phone.
         assertFalse(OneiosSystem.offeredOn("SM-S928B", "e3q", "SM8650"))
         assertFalse(OneiosSystem.offeredOn("SM-S931B", "pa2q", "SM8750"))
@@ -74,6 +75,8 @@ class OneiosTest {
         assertFalse(OneiosSystem.offeredOn("SM-S936B", "wrong-device", "SM8750"))
         assertFalse(OneiosSystem.offeredOn("SM-S921B", "e1q", "SM8650"))
         assertFalse(OneiosSystem.offeredOn("SM-S921B", "e1s", "SM8650"))
+        assertFalse(OneiosSystem.offeredOn("SM-S926B", "e2q", "SM8650"))
+        assertFalse(OneiosSystem.offeredOn("SM-S926B", "e2s", "SM8650"))
         assertFalse(OneiosSystem.offeredOn("SM-F976B", "q8q", "SM8850"))
     }
 

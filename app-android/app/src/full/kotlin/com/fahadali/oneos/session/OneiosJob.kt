@@ -241,6 +241,7 @@ object OneiosJob : BackgroundJob<OneiosJob.State>(State(), "oneos-oneios") {
     fun importFile(ctx: Context, kind: OneiosKind, uri: Uri) = job(
         ctx, Phase.STAGING, if (kind == OneiosKind.RUNTIME) OneiosFlow.Job.IMPORT_RUNTIME else OneiosFlow.Job.IMPORT_IMAGE, "Reading the file…",
     ) { app ->
+        if (!offered(app)) throw Failed("this OneiOS build supports only whitelisted phones")
         val m = stage(app, kind) {
             app.contentResolver.openInputStream(uri) ?: throw Failed("the picked file cannot be opened")
         }

@@ -113,7 +113,7 @@ object OneiosFlow {
 
         val phone = when {
             st == null && i.running == Job.CHECK -> Row(Step.PHONE, Mark.RUNNING, "Asking root what is on this phone…")
-            i.offered == false -> Row(Step.PHONE, Mark.DONE, "warned: OneiOS may be unstable on this device")
+            i.offered == false -> Row(Step.PHONE, Mark.FAILED, "This phone is not on the OneiOS model whitelist")
             // A check whose own `status` failed: what is shown of the stage is the last answer, not this one.
             failedBy(Job.CHECK) != null || (st == null && failure != null) -> Row(Step.PHONE, Mark.FAILED, failure!!.line)
             st == null -> Row(Step.PHONE, Mark.PENDING, null)
@@ -158,6 +158,7 @@ object OneiosFlow {
         val next = when {
             i.running != null -> Next.WAIT
             st?.sessionOpen == true -> Next.BACK_TO_ONE_UI
+            i.offered == false -> Next.NOT_THIS_PHONE
             st == null -> Next.CHECK_AGAIN
             phone.mark == Mark.FAILED -> Next.of(problem?.fix ?: OneiosFix.CHECK_AGAIN)
             runtime.mark != Mark.DONE -> nextFor(problem, OneiosPart.RUNTIME, Next.GET_RUNTIME)

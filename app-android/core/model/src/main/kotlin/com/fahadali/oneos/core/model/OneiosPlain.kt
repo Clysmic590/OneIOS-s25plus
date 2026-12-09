@@ -135,7 +135,7 @@ object OneiosPlain {
 
             // The phone and root (the preflight's first checks).
             "this oneios build supports only" in p || "galaxy s24 ultra" in p -> m(
-                "iOS 27 isn't for this phone", "This build supports the Galaxy S25 (SM-S931), S25+ (SM-S936), S25 Ultra (SM-S938), and the experimental CPU-rendered Galaxy S24 Exynos (SM-S921/e1s).", OneiosFix.NONE, OneiosPart.PHONE,
+                "iOS 27 isn't for this phone", "This build supports the Galaxy S25 (SM-S931), S25+ (SM-S936), S25 Ultra (SM-S938), and the experimental CPU-rendered Galaxy S24 and S24+ Exynos (SM-S921/e1s and SM-S926/e2s).", OneiosFix.NONE, OneiosPart.PHONE,
             )
             "not running as root" in p || "su could not be started" in p || p == "root did not answer in time" || p == "no answer from root" ||
                 p == "stopped before it finished" || p.startsWith("exit ") -> m(

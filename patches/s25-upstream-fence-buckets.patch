@@ -1,0 +1,80 @@
+diff --git a/runtime/xnuhost/src/virtio_gpu.c b/runtime/xnuhost/src/virtio_gpu.c
+--- a/runtime/xnuhost/src/virtio_gpu.c
++++ b/runtime/xnuhost/src/virtio_gpu.c
+@@ -66,6 +66,7 @@
+ #define MAX_BLOB_ENTRIES 16384         // DroidVMVirtioGpu.h MaxEntries
+ #define BLOB_SLOTS (1u << 15)          // open addressing, linear probing: blob resource id -> blob
+ #define WORKER_IOV 256
++#define FENCE_BUCKETS 64
+ 
+ // A blob resource. Guest blobs (GUEST: the display's surfaces; HOST3D_GUEST: a context's BOs) keep the guest's
+ // segments, so a blob can be a scanout; HOST3D blobs (a context's shmem) are the renderer's alone.
+@@ -103,7 +104,8 @@
+   struct { uint32_t width, height, format, stride, offset; } scan;      // the scanout when it is a blob
+   pthread_mutex_t pl;
+   pthread_cond_t idle;
+-  pending *fences;
++  // Group pending completions by context and ring, as in upstream's Rust runtime.
++  pending *fences[FENCE_BUCKETS];
+   uint64_t gen, kicks, served;
+   bool reset_requested;
+   int wake;                            // eventfd: the control queue was kicked (written from the trap handler)
+@@ -339,15 +341,24 @@
+   free(p);
+ }
+ 
++static unsigned fence_bucket(uint32_t ctx, uint32_t ring)
++{
++  return (ctx * 2654435761u + ring) & (FENCE_BUCKETS - 1);
++}
++
+ // Takes the pending fences that match off the list and returns their commands. ring < 0: every ring of the context.
+ static void retire(gpu_state *g, uint32_t ctx, int ring, uint64_t fence)
+ {
+   pending *done = NULL, **tail = &done;
+   pthread_mutex_lock(&g->pl);
+-  for (pending **link = &g->fences; *link;) {
+-    pending *p = *link;
+-    if (p->ctx == ctx && (ring < 0 || (p->ring == (uint32_t)ring && p->fence <= fence))) { *link = p->next; p->next = NULL; *tail = p; tail = &p->next; }
+-    else link = &p->next;
++  unsigned first = ring < 0 ? 0 : fence_bucket(ctx, (uint32_t)ring);
++  unsigned last = ring < 0 ? FENCE_BUCKETS : first + 1;
++  for (unsigned bucket = first; bucket < last; bucket++) {
++    for (pending **link = &g->fences[bucket]; *link;) {
++      pending *p = *link;
++      if (p->ctx == ctx && (ring < 0 || (p->ring == (uint32_t)ring && p->fence <= fence))) { *link = p->next; p->next = NULL; *tail = p; tail = &p->next; }
++      else link = &p->next;
++    }
+   }
+   pthread_mutex_unlock(&g->pl);
+   while (done) { pending *p = done; done = p->next; push_pending(g, p); }
+@@ -725,10 +736,14 @@
+   g->blob_bytes = 0;
+   for (unsigned i = 0; i < MAX_CTX; i++) if (g->ctx[i]) { g->b->ctx_destroy(g->b, g->ctx[i]); g->ctx[i] = 0; }
+   pthread_mutex_lock(&g->pl);
+-  pending *list = g->fences;
+-  g->fences = NULL;
++  pending *lists[FENCE_BUCKETS];
++  memcpy(lists, g->fences, sizeof lists);
++  memset(g->fences, 0, sizeof g->fences);
+   pthread_mutex_unlock(&g->pl);
+-  while (list) { pending *p = list; list = p->next; free(p); }                // their chains were the old queue's
++  for (unsigned bucket = 0; bucket < FENCE_BUCKETS; bucket++) {
++    pending *list = lists[bucket];
++    while (list) { pending *p = list; list = p->next; free(p); }              // their chains were the old queue's
++  }
+ }
+ 
+ static void gpu_reset(xh_virtio *dev) { teardown(xh_virtio_opaque(dev)); }
+@@ -787,8 +802,9 @@
+   *p = (pending){ .head = head, .written = (uint32_t)written, .ctx = in.ctx, .ring = in.ring, .fence = in.fence, .gen = gen };
+   if (!hold) { push_pending(g, p); return status; }
+   pthread_mutex_lock(&g->pl);
+-  p->next = g->fences;
+-  g->fences = p;
++  unsigned bucket = fence_bucket(in.ctx, in.ring);
++  p->next = g->fences[bucket];
++  g->fences[bucket] = p;
+   pthread_mutex_unlock(&g->pl);
+   // May retire it before it returns. A refused fence is retired here.
+   if (g->b->submit_fence(g->b, in.ctx, in.ring, in.fence)) retire(g, in.ctx, (int)in.ring, in.fence);
