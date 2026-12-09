@@ -1046,6 +1046,15 @@ case "$P_SOC:$P_DEVICE:$P_MODEL" in
     *) refuse "this OneiOS build supports only whitelisted Galaxy S25 models and experimental CPU-rendered Galaxy S24/S24+ Exynos; this phone is ${P_MODEL:-unknown} (${P_DEVICE:-?}, ${P_SOC:-?})" ;;
 esac
 
+# Only individually approved test phones may switch. The file is pinned in the
+# manager APK and staged in root-owned storage; it contains hashes, never serials.
+SERIAL=$(getprop ro.boot.serialno)
+[ -n "$SERIAL" ] || SERIAL=$(getprop ro.serialno)
+case "$SERIAL" in ''|unknown|UNKNOWN) refuse "this phone has no readable serial for tester approval" ;; esac
+REQUEST_CODE=$(printf '%s' "$SERIAL" | sha256sum | cut -d' ' -f1)
+[ -f "$STAGE/oneios_approved.txt" ] && [ ! -L "$STAGE/oneios_approved.txt" ] || refuse "this build has no tester approvals; request code: $REQUEST_CODE"
+grep -q -x "$REQUEST_CODE" "$STAGE/oneios_approved.txt" || refuse "this phone is awaiting tester approval; request code: $REQUEST_CODE"
+
 # The stage first: without a runtime that has xnuhost, that one line is the answer.
 stage_checks
 

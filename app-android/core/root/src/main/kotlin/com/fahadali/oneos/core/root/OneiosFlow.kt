@@ -113,7 +113,7 @@ object OneiosFlow {
 
         val phone = when {
             st == null && i.running == Job.CHECK -> Row(Step.PHONE, Mark.RUNNING, "Asking root what is on this phone…")
-            i.offered == false -> Row(Step.PHONE, Mark.FAILED, "This phone is not on the OneiOS model whitelist")
+            i.offered == false -> Row(Step.PHONE, Mark.FAILED, "This phone is not approved for OneiOS testing")
             // A check whose own `status` failed: what is shown of the stage is the last answer, not this one.
             failedBy(Job.CHECK) != null || (st == null && failure != null) -> Row(Step.PHONE, Mark.FAILED, failure!!.line)
             st == null -> Row(Step.PHONE, Mark.PENDING, null)

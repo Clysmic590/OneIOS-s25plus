@@ -131,6 +131,13 @@ manifest_name() { case "$1" in runtime) echo runtime.json ;; image) echo manifes
 
 do_status() {
     [ $# -eq 0 ] || usage "status"
+    if [ -z "$T" ]; then
+        serial=$(getprop ro.boot.serialno)
+        [ -n "$serial" ] || serial=$(getprop ro.serialno)
+        if [ -n "$serial" ] && [ "$serial" != unknown ]; then
+            say "@@RESULT request $(printf '%s' "$serial" | sha256sum | cut -d' ' -f1)"
+        fi
+    fi
     if [ ! -d "$STAGE" ]; then
         say "@@RESULT stage none"
         say "@@OK status"
@@ -262,6 +269,7 @@ do_script() {
     [ $# -eq 3 ] || usage "script <name> <bytes> <sha256>"
     case "$1" in
         oneios_switch.sh|oneios_return.sh) to="$STAGE/$1"; mode=0700 ;;
+        oneios_approved.txt) to="$STAGE/$1"; mode=0600 ;;
         # OneOS's boot screen, which the switch shows until iOS draws (docs/oneios.md, "Boot screen"): in bin/,
         # which the session's namespace has read-only, like the two scripts.
         # (0644, the modes the Android guests' stage gives them: app_process loads the dex as it does there.)

@@ -214,7 +214,13 @@ class OneiosActivity : EdgeToEdgeActivity() {
         // What to do now, or what stops the switch, in plain words (a system page's "what stops the switch").
         val problem = flow.problem
         when {
-            s.offered == false -> PrebootCards.row(PrebootCards.section(column), getString(R.string.oneios_not_this_phone_title), getString(R.string.oneios_not_this_phone))
+            s.eligible == false -> PrebootCards.row(PrebootCards.section(column), getString(R.string.oneios_not_this_phone_title), getString(R.string.oneios_not_this_phone))
+            s.offered == false -> PrebootCards.row(
+                PrebootCards.section(column), "Apply for tester access",
+                if (st?.requestCode != null) "Share this phone's request code with the project owner. Approval arrives in an updated APK."
+                else "A readable device serial and root access are needed to create a request code.",
+                chevron = st?.requestCode != null,
+            ) { st?.requestCode?.let(::shareRequestCode) }
             problem != null && s.job == null -> {
                 val fix = OneiosFlow.Next.of(problem.fix)
                 PrebootCards.row(PrebootCards.section(column), problem.title, problem.line, chevron = problem.fix != OneiosFix.NONE, enabled = idle) {
@@ -296,23 +302,34 @@ class OneiosActivity : EdgeToEdgeActivity() {
         val next = flow.next
         // Not set up yet: Set up iOS 27, as a system's card says Set up; the steps are on that screen.
         val setUp = !waiting && (next == OneiosFlow.Next.GET_RUNTIME || next == OneiosFlow.Next.IMPORT_IMAGE) && flow.problem?.isNextStep != false
+        val apply = next == OneiosFlow.Next.NOT_THIS_PHONE && s.eligible == true && s.status?.requestCode != null
         findViewById<Button>(R.id.environment_boot).apply {
             text = when {
+                apply -> "Apply for access"
                 next == OneiosFlow.Next.NOT_THIS_PHONE -> getString(R.string.catalog_not_available)
                 setUp -> getString(R.string.oneios_set_up)
                 else -> OneiosActions.label(this@OneiosActivity, next) ?: getString(R.string.oneios_switch)
             }
-            isEnabled = !waiting && next != OneiosFlow.Next.NOT_THIS_PHONE
+            isEnabled = !waiting && (next != OneiosFlow.Next.NOT_THIS_PHONE || apply)
             setTextColor(if (waiting) ColorStateList.valueOf(Color.TRANSPARENT) else actionTextColors)
             contentDescription = if (waiting) getString(R.string.oneios_checking) else text
             setOnClickListener {
                 val now = OneiosJob.state
                 if (now.busy) return@setOnClickListener
                 val n = now.flow.next
-                if (setUp) startActivity(OneiosSetupActivity.intent(this@OneiosActivity))
+                if (apply) now.status?.requestCode?.let(::shareRequestCode)
+                else if (setUp) startActivity(OneiosSetupActivity.intent(this@OneiosActivity))
                 else OneiosActions.run(this@OneiosActivity, n, picker)
             }
         }
+    }
+
+    private fun shareRequestCode(code: String) {
+        val message = "OneiOS tester request\nModel: ${android.os.Build.MODEL}\nRequest code: $code"
+        startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, message)
+        }, "Share OneiOS request"))
     }
 
     private fun tileValue(version: String?, check: OneiosFlow.Check, placeholder: Boolean): String = when {

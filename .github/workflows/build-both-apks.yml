@@ -22,6 +22,20 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+      - name: Load private tester approvals
+        env:
+          APPROVED_CODES: ${{ secrets.ONEIOS_APPROVED_REQUEST_CODES }}
+        run: |
+          python3 - <<'PY'
+          import os, pathlib, re
+          codes = [part.strip().lower() for part in re.split(r"[,\s]+", os.environ.get("APPROVED_CODES", "")) if part.strip()]
+          if len(codes) != len(set(codes)) or any(re.fullmatch(r"[0-9a-f]{64}", code) is None for code in codes):
+              raise SystemExit("Tester approval secret must contain unique SHA-256 request codes")
+          pathlib.Path("switcher/oneios-approved.txt").write_text(
+              "# Private tester approvals injected by GitHub Actions.\n" + "".join(code + "\n" for code in codes)
+          )
+          print(f"Loaded {len(codes)} tester approvals")
+          PY
       - uses: gradle/actions/setup-gradle@v4
       - name: Android SDK platform 37
         run: |
@@ -34,6 +48,11 @@ jobs:
           chmod +x ./scripts/build-guest-manager.sh ./app-android/gradlew
           export JAVA_HOME="${JAVA_HOME_21_X64:-$JAVA_HOME}"
           bash ./scripts/build-guest-manager.sh --debug
+      - name: Test model and root access rules
+        working-directory: app-android
+        run: |
+          export JAVA_HOME="${JAVA_HOME_21_X64:-$JAVA_HOME}"
+          bash ./gradlew --no-daemon --console=plain --max-workers=3 :core:model:test :core:root:testDebugUnitTest
       - name: Build both installable app variants
         working-directory: app-android
         env:

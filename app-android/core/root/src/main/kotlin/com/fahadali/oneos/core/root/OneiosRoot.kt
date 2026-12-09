@@ -21,7 +21,7 @@ object OneiosRoot {
     const val STAGE = OneiosSystem.STAGE
 
     /** The session scripts root stages beside the runtime and the image (switcher/assets). */
-    val SESSION_SCRIPTS: List<String> = listOf("oneios_switch.sh", "oneios_return.sh")
+    val SESSION_SCRIPTS: List<String> = listOf("oneios_switch.sh", "oneios_return.sh", "oneios_approved.txt")
 
     /**
      * OneOS's boot screen (the Android guests' own: its script, its renderer and the OneOS icon), which the
@@ -189,6 +189,13 @@ fi
 case "$1" in
     status)
         if [ ! -e "$S" ] && [ ! -L "$S" ]; then
+            if [ -z "$ONEIOS_TEST_ROOT" ]; then
+                serial=$(getprop ro.boot.serialno)
+                [ -n "$serial" ] || serial=$(getprop ro.serialno)
+                if [ -n "$serial" ] && [ "$serial" != unknown ]; then
+                    echo "@@RESULT request $(printf '%s' "$serial" | sha256sum | cut -d' ' -f1)"
+                fi
+            fi
             echo "@@RESULT stage none"
             echo "@@OK status"
             exit 0
@@ -254,6 +261,8 @@ data class OneiosStatus(
     val lastReturnDetail: String? = null,
     val ready: Boolean = false,
     val notReady: String? = null,
+    /** SHA-256 of this phone's serial, used as an access request code; never the serial itself. */
+    val requestCode: String? = null,
 ) {
     data class Runtime(val version: String, val sessionAbi: String, val xnuhost: String, val imageFormats: String, val placeholder: Boolean = false)
 
@@ -266,6 +275,7 @@ data class OneiosStatus(
                 val w = line.trim().split(' ')
                 val rest = { n: Int -> w.drop(n).joinToString(" ").takeIf { it.isNotBlank() } }
                 when (w.firstOrNull()) {
+                    "request" -> if (w.getOrNull(1)?.matches(Regex("[0-9a-f]{64}")) == true) s = s.copy(requestCode = w[1])
                     "stage" -> s = s.copy(staged = w.getOrNull(1) == "present")
                     "runtime" -> if (w.size >= 5) s = s.copy(runtime = Runtime(w[1], w[2], w[3], w[4], w.getOrNull(5) == "1"))
                     "image" -> if (w.size >= 4 && w[1] != "none") s = s.copy(image = Image(w[1], w[2], w[3], w.getOrNull(4)?.toLongOrNull()))

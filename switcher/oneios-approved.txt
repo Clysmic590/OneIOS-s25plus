@@ -1,0 +1,2 @@
+# One SHA-256 request code per line. Only the owner approves testers here.
+# No phone is approved until a code is added and the manager APK is rebuilt.

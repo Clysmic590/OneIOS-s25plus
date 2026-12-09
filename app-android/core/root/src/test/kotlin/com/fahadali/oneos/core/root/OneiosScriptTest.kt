@@ -561,6 +561,7 @@ class OneiosScriptTest {
             listOf(
                 "stage present", "runtime 0.1.0 1 bin/xnuhost 1,2", "image 1 27.0.1 24A446 12345", "session open running",
                 "outcome failsafe 1700000000 processes still in the session's namespace: 12", "ready 0 an iOS session of this boot is still open (running)",
+                "request ${"a".repeat(64)}",
             ),
         )
         assertTrue(s.staged)
@@ -570,6 +571,7 @@ class OneiosScriptTest {
         assertEquals("failsafe", s.lastReturn)
         assertEquals("processes still in the session's namespace: 12", s.lastReturnDetail)
         assertEquals("an iOS session of this boot is still open (running)", s.notReady)
+        assertEquals("a".repeat(64), s.requestCode)
         val none = OneiosStatus.parse(listOf("stage present", "runtime none", "image none", "session none never", "outcome none", "ready 1"))
         assertEquals(null, none.runtime)
         assertEquals(null, none.image)
@@ -607,6 +609,7 @@ class OneiosScriptTest {
         assertFalse(OneiosRoot.STAGE == RootScript.STAGE)
         assertTrue(sw.contains("SM8750:pa1q:SM-S931*|SM8750:pa2q:SM-S936*|SM8750:pa3q:SM-S938*"))
         assertTrue(sw.contains("s5e9945:e1s:SM-S921*|s5e9945:e2s:SM-S926*"))
+        assertTrue(sw.contains("grep -q -x \"\$REQUEST_CODE\" \"\$STAGE/oneios_approved.txt\""))
     }
 
     @Test

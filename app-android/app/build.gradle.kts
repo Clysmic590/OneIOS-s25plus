@@ -169,7 +169,13 @@ val switcherNotShipped = setOf("oneos_tunnel.sh", "7zz")
 val oneiosScripts: Map<String, File> = linkedMapOf(
     "oneios_switch.sh" to File(repoRoot, "switcher/assets/oneios_switch.sh"),
     "oneios_return.sh" to File(repoRoot, "switcher/assets/oneios_return.sh"),
+    "oneios_approved.txt" to File(repoRoot, "switcher/oneios-approved.txt"),
 )
+val oneiosApprovedCodes = File(repoRoot, "switcher/oneios-approved.txt").readLines()
+    .map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }
+require(oneiosApprovedCodes.all { Regex("[0-9a-f]{64}").matches(it) } && oneiosApprovedCodes.distinct().size == oneiosApprovedCodes.size) {
+    "switcher/oneios-approved.txt must contain unique lowercase SHA-256 request codes"
+}
 // OneOS's boot screen for the iOS switch (docs/oneios.md, "Boot screen"): the same three files the Android
 // guests' stage gets (sessionScripts above), also shipped as assets/oneios/<name> and pinned in BuildConfig.
 val oneiosBootScreen: Map<String, File> = linkedMapOf(
@@ -392,6 +398,7 @@ val oneosFiles = tasks.register<OneOsFilesTask>("oneosFiles") {
     description = "Packs the OneOS package sets and session scripts into the APK's assets, checked against app-android/packages."
     for ((dir, _) in packageSets.filterKeys { it in packedSets }.values) sources.from(fileTree(dir))
     for (f in sessionScripts.values) sources.from(f)
+    for (f in oneiosScripts.values) sources.from(f)
     sources.from(rootScript)
     sources.from(fileTree(File(repoRoot, "switcher/assets")))
     sets.set(packageSets.filterKeys { it in packedSets }.mapValues { (_, v) -> "${v.first.path}|${v.second.joinToString(",")}" })
@@ -605,6 +612,8 @@ android {
             buildConfigField("long", "ONEIOS_ROOT_BYTES", "${oneiosRootBytes.size}L")
             buildConfigField("String", "ONEIOS_SWITCH_SHA256", "\"${sha256(oneiosScripts.getValue("oneios_switch.sh"))}\"")
             buildConfigField("String", "ONEIOS_RETURN_SHA256", "\"${sha256(oneiosScripts.getValue("oneios_return.sh"))}\"")
+            buildConfigField("String", "ONEIOS_APPROVED_SHA256", "\"${sha256(oneiosScripts.getValue("oneios_approved.txt"))}\"")
+            buildConfigField("String", "ONEIOS_APPROVED_CODES", "\"${oneiosApprovedCodes.joinToString(",")}\"")
             // "<name>=<sha256>" of each boot screen file, in OneiosRoot.BOOT_SCREEN_FILES' order.
             buildConfigField("String", "ONEIOS_BOOT_SCREEN_SHA256", "\"${oneiosBootScreen.entries.joinToString(",") { "${it.key}=${sha256(it.value)}" }}\"")
             if (seriesId != null) versionNameSuffix = "-$seriesId"

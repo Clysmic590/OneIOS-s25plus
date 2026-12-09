@@ -58,6 +58,8 @@ object OneiosJob : BackgroundJob<OneiosJob.State>(State(), "oneos-oneios") {
         val status: OneiosStatus? = null,
         /** This phone takes the system ([OneiosSystem.offeredOn]); null until read. */
         val offered: Boolean? = null,
+        /** Model supported, independent of whether this individual phone has approval. */
+        val eligible: Boolean? = null,
         /** The step in words while busy; afterwards the result or the reason it failed. */
         val message: String? = null,
         val failed: Boolean = false,
@@ -180,8 +182,11 @@ object OneiosJob : BackgroundJob<OneiosJob.State>(State(), "oneos-oneios") {
 
     private fun readStatus(app: Context): OneiosStatus = OneiosStatus.parse(must(root(app, OneiosRoot.Verb.STATUS, silenceMs = 180_000)).reply.results)
 
-    private fun offered(app: Context): Boolean =
+    private fun eligible(app: Context): Boolean =
         runCatching { OneiosSystem.offeredOn(Profiles.resolve(FactProbe(app).collect(RootProbe(app).signals())).profile) }.getOrDefault(false)
+
+    private fun offered(app: Context, status: OneiosStatus?): Boolean =
+        eligible(app) && status?.requestCode != null && status.requestCode in BuildConfig.ONEIOS_APPROVED_CODES.split(',')
 
     // --- What the app checked at staging (shown beside root's status) ----------------
 
@@ -217,14 +222,15 @@ object OneiosJob : BackgroundJob<OneiosJob.State>(State(), "oneos-oneios") {
         }
         executor.execute {
             val result = runCatching { work(app) }
-            val offered = state.offered ?: offered(app)
             val read = runCatching { cancelled = false; readStatus(app) }
             val status = read.getOrNull() ?: state.status
+            val eligible = eligible(app)
+            val offered = eligible && status?.requestCode != null && status.requestCode in BuildConfig.ONEIOS_APPROVED_CODES.split(',')
             fun words(e: Throwable) = e.message ?: e.javaClass.simpleName
             val why = result.exceptionOrNull()?.let(::words) ?: read.exceptionOrNull()?.takeIf { kind == OneiosFlow.Job.CHECK }?.let(::words)
             update(
                 State(
-                    Phase.IDLE, status, offered, why ?: result.getOrNull(), failed = why != null,
+                    Phase.IDLE, status, offered, eligible, why ?: result.getOrNull(), failed = why != null,
                     last = kind, failure = why,
                     runtimeRecord = record(app, OneiosKind.RUNTIME), imageRecord = record(app, OneiosKind.IMAGE),
                 ),
@@ -241,7 +247,7 @@ object OneiosJob : BackgroundJob<OneiosJob.State>(State(), "oneos-oneios") {
     fun importFile(ctx: Context, kind: OneiosKind, uri: Uri) = job(
         ctx, Phase.STAGING, if (kind == OneiosKind.RUNTIME) OneiosFlow.Job.IMPORT_RUNTIME else OneiosFlow.Job.IMPORT_IMAGE, "Reading the file…",
     ) { app ->
-        if (!offered(app)) throw Failed("this OneiOS build supports only whitelisted phones")
+        if (!offered(app, readStatus(app))) throw Failed("this phone has not been approved to test OneiOS")
         val m = stage(app, kind) {
             app.contentResolver.openInputStream(uri) ?: throw Failed("the picked file cannot be opened")
         }
@@ -260,13 +266,13 @@ object OneiosJob : BackgroundJob<OneiosJob.State>(State(), "oneos-oneios") {
         val profile = Profiles.resolve(FactProbe(app).collect(RootProbe(app).signals())).profile
         val gate = OneiosSystem.gate(profile, ticked)
         if (gate.level != Level.OK) throw Failed(if (gate.level == Level.BLOCK) gate.detail else "Tick the box first: ${gate.title}.")
+        if (!offered(app, readStatus(app))) throw Failed("this phone has not been approved to test OneiOS")
         // This build's session scripts and boot screen, before every switch: an app update reaches the stage
         // without a new import. A refusal here (no stage yet, an open session) is not the answer: root's
         // preflight below gives that, and a stage that keeps its earlier scripts switches as it did before.
         for (s in sessionFiles(app)) {
             if (cancelled) throw Failed("stopped")
-            val staged = root(app, OneiosRoot.Verb.SCRIPT, listOf(s.name, s.bytes.size.toString(), s.sha256), RootShell.Feed { it.write(s.bytes) })
-            if (!staged.ok) break
+            must(root(app, OneiosRoot.Verb.SCRIPT, listOf(s.name, s.bytes.size.toString(), s.sha256), RootShell.Feed { it.write(s.bytes) }))
         }
         must(root(app, OneiosRoot.Verb.SWITCH, listOf(BuildConfig.VERSION_CODE.toString(), "1"), silenceMs = 180_000))
         "Switching to ${OneiosSystem.SHORT_NAME}…"
@@ -322,7 +328,11 @@ object OneiosJob : BackgroundJob<OneiosJob.State>(State(), "oneos-oneios") {
     private fun sessionFiles(app: Context): List<OneiosImport.Script> {
         val boot = BuildConfig.ONEIOS_BOOT_SCREEN_SHA256.split(',').map { it.substringBefore('=') to it.substringAfter('=') }
         if (boot.map { it.first } != OneiosRoot.BOOT_SCREEN_FILES) throw Failed("the boot screen files in the app are not the pinned ones")
-        val pins = listOf("oneios_switch.sh" to BuildConfig.ONEIOS_SWITCH_SHA256, "oneios_return.sh" to BuildConfig.ONEIOS_RETURN_SHA256) + boot
+        val pins = listOf(
+            "oneios_switch.sh" to BuildConfig.ONEIOS_SWITCH_SHA256,
+            "oneios_return.sh" to BuildConfig.ONEIOS_RETURN_SHA256,
+            "oneios_approved.txt" to BuildConfig.ONEIOS_APPROVED_SHA256,
+        ) + boot
         return pins.map { (name, pin) ->
             val b = app.assets.open("oneios/$name").use { it.readBytes() }
             if (Hashes.sha256(b) != pin) throw Failed("$name in the app is not the pinned one")
