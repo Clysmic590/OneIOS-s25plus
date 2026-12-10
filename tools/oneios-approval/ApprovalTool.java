@@ -12,6 +12,7 @@ import java.util.Base64;
 /** Run with: java tools/oneios-approval/ApprovalTool.java generate|sign ... */
 class ApprovalTool {
     private static final String VERSION = "oneios-approval-v1";
+    private static final String ACCESS_VERSION = "oneios-access-v1";
 
     public static void main(String[] args) throws Exception {
         if (args.length == 2 && args[0].equals("generate")) {
@@ -38,6 +39,18 @@ class ApprovalTool {
             System.out.println("Approval file saved to " + output.toAbsolutePath());
             return;
         }
-        throw new IllegalArgumentException("Usage: generate <private-key-file> | sign <private-key-file> <request-code> <output-file>");
+        if (args.length == 3 && args[0].equals("access")) {
+            PrivateKey key = KeyFactory.getInstance("Ed25519").generatePrivate(new PKCS8EncodedKeySpec(Files.readAllBytes(Path.of(args[1]))));
+            Signature signer = Signature.getInstance("Ed25519");
+            signer.initSign(key);
+            signer.update((ACCESS_VERSION + "\n").getBytes(StandardCharsets.US_ASCII));
+            String token = ACCESS_VERSION + "\n" + Base64.getUrlEncoder().withoutPadding().encodeToString(signer.sign()) + "\n";
+            Path output = Path.of(args[2]);
+            if (Files.exists(output)) throw new IllegalArgumentException("Output already exists");
+            Files.writeString(output, token, StandardCharsets.US_ASCII);
+            System.out.println("Reusable access file saved to " + output.toAbsolutePath());
+            return;
+        }
+        throw new IllegalArgumentException("Usage: generate <private-key-file> | sign <private-key-file> <request-code> <output-file> | access <private-key-file> <output-file>");
     }
 }

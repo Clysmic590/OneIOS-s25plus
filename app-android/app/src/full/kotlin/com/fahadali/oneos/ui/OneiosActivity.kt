@@ -139,7 +139,7 @@ class OneiosActivity : EdgeToEdgeActivity() {
         popup.menu.add(0, 3, 2, getString(R.string.oneios_remove)).apply {
             isEnabled = !OneiosJob.state.busy && OneiosJob.state.status?.sessionOpen != true
         }
-        popup.menu.add(0, 4, 3, "Import tester approval")
+        popup.menu.add(0, 4, 3, "Import access file")
         popup.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 1 -> { showAppearance(); true }
@@ -236,13 +236,10 @@ class OneiosActivity : EdgeToEdgeActivity() {
             s.offered == false -> {
                 val section = PrebootCards.section(column)
                 PrebootCards.row(
-                    section, "Apply for tester access",
-                    if (st?.requestCode != null) "Share this phone's request code with the project owner, then import the signed approval file they send back."
-                    else "A readable device serial and root access are needed to create a request code.",
+                    section, "Import access file",
+                    if (st?.requestCode != null) "Choose the OneiOS access file the project owner sent you. You only import it once."
+                    else "Allow root access and check this phone first, then import the access file.",
                     chevron = st?.requestCode != null,
-                ) { st?.requestCode?.let(::shareRequestCode) }
-                if (st?.requestCode != null) PrebootCards.row(
-                    section, "Import tester approval", "Choose the signed approval file from the project owner.", chevron = true,
                 ) { chooseApproval() }
             }
             problem != null && s.job == null -> {
@@ -329,7 +326,7 @@ class OneiosActivity : EdgeToEdgeActivity() {
         val apply = next == OneiosFlow.Next.NOT_THIS_PHONE && s.eligible == true && s.status?.requestCode != null
         findViewById<Button>(R.id.environment_boot).apply {
             text = when {
-                apply -> "Apply for access"
+                apply -> "Import access file"
                 next == OneiosFlow.Next.NOT_THIS_PHONE -> getString(R.string.catalog_not_available)
                 setUp -> getString(R.string.oneios_set_up)
                 else -> OneiosActions.label(this@OneiosActivity, next) ?: getString(R.string.oneios_switch)
@@ -341,19 +338,11 @@ class OneiosActivity : EdgeToEdgeActivity() {
                 val now = OneiosJob.state
                 if (now.busy) return@setOnClickListener
                 val n = now.flow.next
-                if (apply) now.status?.requestCode?.let(::shareRequestCode)
+                if (apply) chooseApproval()
                 else if (setUp) startActivity(OneiosSetupActivity.intent(this@OneiosActivity))
                 else OneiosActions.run(this@OneiosActivity, n, picker)
             }
         }
-    }
-
-    private fun shareRequestCode(code: String) {
-        val message = "OneiOS tester request\nModel: ${android.os.Build.MODEL}\nRequest code: $code"
-        startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(Intent.EXTRA_TEXT, message)
-        }, "Share OneiOS request"))
     }
 
     private fun tileValue(version: String?, check: OneiosFlow.Check, placeholder: Boolean): String = when {

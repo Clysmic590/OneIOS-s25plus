@@ -33,7 +33,7 @@ internal object OneiosApproval {
         } ?: error("The approval file could not be opened.")
         val text = String(bytes, StandardCharsets.US_ASCII)
         require(OneiosApprovalToken.approvedCode(text, code) == code) {
-            "This approval is invalid or belongs to another phone. Ask the project owner for a file made for this request code."
+            "This access file is invalid or was not signed by the project owner."
         }
         check(app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, text).commit()) {
             "The approval could not be saved on this phone."

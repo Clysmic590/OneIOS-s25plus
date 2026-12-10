@@ -1,23 +1,16 @@
-# Tester approvals without rebuilding the manager
+# OneiOS access file
 
-OneiOS manager verifies an Ed25519 approval file against the request code from the phone. The signing key is **not** in the APK. Each file works only for the phone whose code was signed. The owner needs to distribute an updated manager once to gain this feature; later approvals require only a new signed file.
+The owner distributes one signed `oneios-access.txt` file. A tester imports it once in the OneiOS manager. It works on any phone model that the manager supports; it is not tied to an individual request code. New testers do not need a new APK or a new access file.
 
 ## Tester
 
-1. In OneiOS, tap **Check again**, then **Apply for tester access** and share the request code with the project owner. Do not send the serial number.
-2. Save the `.txt` approval file the owner sends to the phone.
-3. In the manager's three-dot menu, tap **Import tester approval** and choose that file. Then tap **Check again**. The app verifies the signature and checks that the code belongs to this phone.
+1. Install the OneiOS manager version with access-file support.
+2. Allow root access and tap **Check again**.
+3. Tap **Import access file** and choose the owner's `oneios-access.txt` file. The three-dot menu also has an import action.
+4. Tap **Check again**. The access file stays in the app's private storage, so importing it again is unnecessary.
 
-## Project owner
+## Owner
 
-Keep `local-secrets/oneios-approval.pk8` private and backed up. It was generated once for this manager version, is ignored by Git, and must never be uploaded or shared. Losing it means new approvals would require a new manager APK with a new public key.
+The reusable access file is at `local-secrets/oneios-access.txt` in the local checkout. Share that file with trusted testers. Keep `local-secrets/oneios-approval.pk8` private and backed up; it is the signing key and is ignored by Git.
 
-From the `oneios-app-push2` directory, with Java 21 or newer:
-
-```powershell
-java tools/oneios-approval/ApprovalTool.java sign local-secrets/oneios-approval.pk8 REQUEST_CODE tester-approval.txt
-```
-
-Replace `REQUEST_CODE` with the exact 64-character code the tester shared. Send them `tester-approval.txt`, never the `.pk8` file. The signed file is bound to the code, so it cannot approve a different phone. The manager still enforces the supported-model checks.
-
-Existing approvals embedded in earlier builds continue to work. Removing iOS files does not remove a tester's imported approval.
+The access file is a bearer pass: **anyone who obtains a copy can import it on a supported phone**. Do not publish it in the public GitHub repository. To revoke a leaked file, the manager must be updated with a new public key and a new access file.
