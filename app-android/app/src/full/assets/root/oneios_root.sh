@@ -287,7 +287,7 @@ do_script() {
                 "$d"/*)
                     [ ! -L "$d" ] || refuse "$d is a link"
                     [ -d "$d" ] || { mkdir "$d" && own "$d" 0700; } || die "could not make $d"
-                    mine "$d" || refuse "$d is not root's"
+                    mine "$d" || refuse "$d is missing or not root's"
                     ;;
             esac
         done
