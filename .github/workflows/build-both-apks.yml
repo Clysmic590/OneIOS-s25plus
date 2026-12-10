@@ -48,6 +48,11 @@ jobs:
           chmod +x ./scripts/build-guest-manager.sh ./app-android/gradlew
           export JAVA_HOME="${JAVA_HOME_21_X64:-$JAVA_HOME}"
           bash ./scripts/build-guest-manager.sh --debug
+      - name: Test signed tester approvals
+        working-directory: app-android
+        run: |
+          export JAVA_HOME="${JAVA_HOME_21_X64:-$JAVA_HOME}"
+          bash ./gradlew --no-daemon --console=plain --max-workers=3 :core:model:test --tests 'com.fahadali.oneos.core.model.OneiosApprovalTokenTest'
       - name: Test OneiOS access rules
         working-directory: app-android
         run: |

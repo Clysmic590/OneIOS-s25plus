@@ -12,6 +12,8 @@ import android.view.WindowInsets
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.widget.Toolbar
 import androidx.appcompat.widget.PopupMenu
 import androidx.appcompat.app.AlertDialog
@@ -39,6 +41,20 @@ import dev.oneuiproject.oneui.R as Icons
  * Everything it does is a job of [OneiosJob], whose root verbs are the ones before the redesign.
  */
 class OneiosActivity : EdgeToEdgeActivity() {
+    private val approvalPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            OneiosJob.importApproval(this, uri).fold(
+                onSuccess = { OneiosJob.refresh(this) },
+                onFailure = { AlertDialog.Builder(this).setTitle("Approval not accepted").setMessage(it.message).setPositiveButton("OK", null).show() },
+            )
+        }
+    }
+
+    private fun chooseApproval() {
+        try { approvalPicker.launch(arrayOf("text/plain", "application/octet-stream", "*/*")) }
+        catch (_: android.content.ActivityNotFoundException) { Toast.makeText(this, R.string.fix_no_app, Toast.LENGTH_LONG).show() }
+    }
+
     private lateinit var picker: OneiosPicker
     private lateinit var actionTextColors: ColorStateList
     private var unsubscribe: (() -> Unit)? = null
@@ -123,11 +139,13 @@ class OneiosActivity : EdgeToEdgeActivity() {
         popup.menu.add(0, 3, 2, getString(R.string.oneios_remove)).apply {
             isEnabled = !OneiosJob.state.busy && OneiosJob.state.status?.sessionOpen != true
         }
+        popup.menu.add(0, 4, 3, "Import tester approval")
         popup.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 1 -> { showAppearance(); true }
                 2 -> { startActivity(OneiosLogsActivity.intent(this)); true }
                 3 -> { OneiosActions.confirmRemove(this); true }
+                4 -> { chooseApproval(); true }
                 else -> false
             }
         }
@@ -215,12 +233,18 @@ class OneiosActivity : EdgeToEdgeActivity() {
         val problem = flow.problem
         when {
             s.eligible == false -> PrebootCards.row(PrebootCards.section(column), getString(R.string.oneios_not_this_phone_title), getString(R.string.oneios_not_this_phone))
-            s.offered == false -> PrebootCards.row(
-                PrebootCards.section(column), "Apply for tester access",
-                if (st?.requestCode != null) "Share this phone's request code with the project owner. Approval arrives in an updated APK."
-                else "A readable device serial and root access are needed to create a request code.",
-                chevron = st?.requestCode != null,
-            ) { st?.requestCode?.let(::shareRequestCode) }
+            s.offered == false -> {
+                val section = PrebootCards.section(column)
+                PrebootCards.row(
+                    section, "Apply for tester access",
+                    if (st?.requestCode != null) "Share this phone's request code with the project owner, then import the signed approval file they send back."
+                    else "A readable device serial and root access are needed to create a request code.",
+                    chevron = st?.requestCode != null,
+                ) { st?.requestCode?.let(::shareRequestCode) }
+                if (st?.requestCode != null) PrebootCards.row(
+                    section, "Import tester approval", "Choose the signed approval file from the project owner.", chevron = true,
+                ) { chooseApproval() }
+            }
             problem != null && s.job == null -> {
                 val fix = OneiosFlow.Next.of(problem.fix)
                 PrebootCards.row(PrebootCards.section(column), problem.title, problem.line, chevron = problem.fix != OneiosFix.NONE, enabled = idle) {
