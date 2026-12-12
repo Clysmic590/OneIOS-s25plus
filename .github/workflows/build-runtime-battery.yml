@@ -3,6 +3,7 @@ on:
   push:
     paths:
       - .github/workflows/build-runtime-battery.yml
+      - .github/workflows/build-metal.yml
       - patches/s25-plus-runtime.patch
       - patches/s25-family-battery-0.1.56.patch
       - patches/s25-imageset-api-0.1.56.patch
@@ -15,14 +16,20 @@ on:
   workflow_dispatch:
 
 permissions:
+  actions: read
   contents: read
 
 jobs:
+  metal:
+    uses: ./.github/workflows/build-metal.yml
+    with:
+      package_runtime: false
   runtime:
+    needs: metal
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
-      VERSION: 0.1.76-s25whitelist
+      VERSION: 0.1.77-s25metal
     steps:
       - uses: actions/checkout@v4
       - name: Check out OneiOS source
@@ -135,10 +142,39 @@ jobs:
           zstd -dc out/format2-tool/runtime.tar.zst | tar -x -C out/format2-tool bin/oneios-tool
           chmod 0755 out/format2-tool/bin/oneios-tool
           test -s out/format2-tool/bin/oneios-tool
+      - uses: actions/download-artifact@v4
+        with:
+          name: OneiOS-Metal-24A446
+          path: metal
+      - name: Stage the verified Metal add-on
+        run: |
+          python3 - <<'PY'
+          import json
+          import shutil
+          from pathlib import Path
+          source = Path('metal')
+          record = json.loads((source / 'NativeAdrenoMetal.build.json').read_text())
+          if record['target'] != 'iPhone18,2 24A446' or not record['stubs']:
+              raise SystemExit('Metal add-on targets the wrong guest or lacks link validation')
+          hashes = [bytes.fromhex(value) for value in record['cdhashes']]
+          if len(hashes) != 2 or any(len(value) != 20 for value in hashes) or hashes[0] == hashes[1]:
+              raise SystemExit('Metal add-on must identify two distinct binaries')
+          addon = source / 'NativeAdrenoMetal.gpuaddon'
+          with addon.open('rb') as file:
+              if file.read(8) != b'NGPUADD2' or addon.stat().st_size > 64 * 1024 * 1024:
+                  raise SystemExit('Metal add-on does not fit the hosted runtime')
+          dest = Path('metal-stage/lib/metal/24A446')
+          dest.mkdir(parents=True)
+          shutil.copyfile(addon, dest / addon.name)
+          shutil.copyfile(source / 'NativeAdrenoMetal.build.json', dest / 'build.json')
+          shutil.copytree(source / 'metal-licenses', dest / 'licenses')
+          (dest / 'cdhashes').write_bytes(b''.join(hashes))
+          PY
       - name: Build runtime
         working-directory: source
         env:
           ONEIOS_TOOL_ANDROID: ${{ github.workspace }}/source/out/format2-tool/bin/oneios-tool
+          PACKAGE_EXTRA_DIR: ${{ github.workspace }}/metal-stage
           REQUIRE_KERNEL: 1
         run: runtime/package.sh "$VERSION"
       - name: Verify GPU and package
@@ -152,6 +188,9 @@ jobs:
           strings "$d/bin/xnuhost" | grep -q 'compositor waits for unfinished Metal surfaces'
           test -s "$d/kernel/xnu.macho"
           test -s "$d/kernel/xnu.macho.build.json"
+          test -s "$d/lib/metal/24A446/NativeAdrenoMetal.gpuaddon"
+          test -s "$d/lib/metal/24A446/build.json"
+          test "$(wc -c < "$d/lib/metal/24A446/cdhashes")" -eq 40
           cmp "$KERNEL_DIR/xnu.macho" "$d/kernel/xnu.macho"
           cmp "$KERNEL_DIR/xnu.macho.build.json" "$d/kernel/xnu.macho.build.json"
           hash=$(jq -er .sha256 "$d/kernel/xnu.macho.build.json")

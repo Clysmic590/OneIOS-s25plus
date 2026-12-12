@@ -1,6 +1,16 @@
 name: Build OneiOS Metal for 24A446
 on:
+  workflow_call:
+    inputs:
+      package_runtime:
+        type: boolean
+        default: true
   workflow_dispatch:
+    inputs:
+      package_runtime:
+        description: Package the standalone Metal runtime too
+        type: boolean
+        default: true
 permissions:
   actions: read
   contents: read
@@ -93,6 +103,7 @@ jobs:
           retention-days: 30
   runtime:
     needs: metal
+    if: inputs.package_runtime
     uses: ./.github/workflows/package-metal.yml
     with:
       metal_run_id: ${{ github.run_id }}

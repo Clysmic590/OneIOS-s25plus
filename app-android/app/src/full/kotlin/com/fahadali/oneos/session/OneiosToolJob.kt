@@ -154,6 +154,9 @@ object OneiosToolJob : BackgroundJob<OneiosToolJob.State>(State(), "oneos-oneios
             val s = OneiosToolSession(
                 OneiosRoot.launcher(OneiosRoot.Verb.TOOL, listOf(flow.mode), BuildConfig.ONEIOS_ROOT_SHA256, BuildConfig.ONEIOS_ROOT_BYTES),
                 backstop = { root(app, OneiosRoot.Verb.UNTOOL, emptyList(), 60_000) },
+                // Kernel pairing can compute for several minutes without emitting a line. Keep the
+                // short silence limit for checks, but let image assembly finish or report its own error.
+                silenceMs = if (flow == Flow.MAKE_IMAGE) 15 * 60_000L else 120_000L,
             )
             session = s
             try {
