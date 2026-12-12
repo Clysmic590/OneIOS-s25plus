@@ -24,9 +24,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          path: port
+      - uses: actions/checkout@v4
+        with:
           repository: akshaynexus/OneiOS
           ref: 7b81012615f2278460ffa3996aa56d6889277095
           path: runtime-source
+      - name: Apply S25 client-pool tuning
+        run: |
+          git apply --check ../port/patches/s25-local-tuning.patch
+          git apply ../port/patches/s25-local-tuning.patch
       - name: Prepare the iPhoneOS and renderer build tools
         run: |
           xcrun --sdk iphoneos --show-sdk-version
@@ -70,6 +77,8 @@ jobs:
           subprocess.run(["python3", "scripts/ios/make-tbds.py", "--cache", sys.argv[2], *libraries], check=True)
           PY
       - name: Build and verify the Metal bundle
+        env:
+          ONEIOS_METAL_CLIENT_BLOCK_MIB: '32'
         run: |
           python3 - <<'PY'
           from pathlib import Path

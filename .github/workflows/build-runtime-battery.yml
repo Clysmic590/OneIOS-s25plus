@@ -4,6 +4,7 @@ on:
     paths:
       - .github/workflows/build-runtime-battery.yml
       - .github/workflows/build-metal.yml
+      - patches/s25-local-tuning.patch
       - patches/s25-plus-runtime.patch
       - patches/s25-family-battery-0.1.56.patch
       - patches/s25-imageset-api-0.1.56.patch
@@ -29,7 +30,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
-      VERSION: 0.1.77-s25metal
+      VERSION: 0.1.78-s25full
     steps:
       - uses: actions/checkout@v4
       - name: Check out OneiOS source
@@ -67,6 +68,10 @@ jobs:
       - name: Set up Android and Rust build tools
         working-directory: source
         run: .github/scripts/setup-build.sh
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.x'
+          cache: false
       - name: Fetch drm2kgsl source
         working-directory: source
         run: |
@@ -154,8 +159,8 @@ jobs:
           from pathlib import Path
           source = Path('metal')
           record = json.loads((source / 'NativeAdrenoMetal.build.json').read_text())
-          if record['target'] != 'iPhone18,2 24A446' or not record['stubs']:
-              raise SystemExit('Metal add-on targets the wrong guest or lacks link validation')
+          if record['target'] != 'iPhone18,2 24A446' or not record['stubs'] or record.get('client_pooled_block_mib') != 32:
+              raise SystemExit('Metal add-on target, link validation or 32 MiB client tuning is missing')
           hashes = [bytes.fromhex(value) for value in record['cdhashes']]
           if len(hashes) != 2 or any(len(value) != 20 for value in hashes) or hashes[0] == hashes[1]:
               raise SystemExit('Metal add-on must identify two distinct binaries')
@@ -174,6 +179,8 @@ jobs:
         working-directory: source
         env:
           ONEIOS_TOOL_ANDROID: ${{ github.workspace }}/source/out/format2-tool/bin/oneios-tool
+          ONEIOS_BUILD_AEA: '1'
+          ONEIOS_BUILD_PRELINK_INPUTS: '1'
           PACKAGE_EXTRA_DIR: ${{ github.workspace }}/metal-stage
           REQUIRE_KERNEL: 1
         run: runtime/package.sh "$VERSION"
@@ -191,6 +198,10 @@ jobs:
           test -s "$d/lib/metal/24A446/NativeAdrenoMetal.gpuaddon"
           test -s "$d/lib/metal/24A446/build.json"
           test "$(wc -c < "$d/lib/metal/24A446/cdhashes")" -eq 40
+          test -x "$d/bin/oneios-aea"
+          test -s "$d/lib/prelink/profile.toml"
+          test -s "$d/lib/prelink/reviewed-24A446-v54.json"
+          test -s "$d/lib/prelink/xnuprelink/fileset_match.py"
           cmp "$KERNEL_DIR/xnu.macho" "$d/kernel/xnu.macho"
           cmp "$KERNEL_DIR/xnu.macho.build.json" "$d/kernel/xnu.macho.build.json"
           hash=$(jq -er .sha256 "$d/kernel/xnu.macho.build.json")
