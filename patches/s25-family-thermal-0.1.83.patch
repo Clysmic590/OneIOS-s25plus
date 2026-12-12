@@ -46,10 +46,18 @@ index ac59461..51b9404 100644
          takeover: true,
      },
 diff --git a/runtime/bridges/hw/test_hw_backend.rs b/runtime/bridges/hw/test_hw_backend.rs
-index d1a3da7..d4a4e34 100644
+index d1a3da7..4a7c187 100644
 --- a/runtime/bridges/hw/test_hw_backend.rs
 +++ b/runtime/bridges/hw/test_hw_backend.rs
-@@ -278,8 +278,12 @@ fn host_device() {
+@@ -109,6 +109,7 @@ fn host_device() {
+                     || v.starts_with("ONEIOS_THERMAL_SOC_SAMPLES=")
+                     || v.starts_with("ONEIOS_THERMAL_SKIN=")
+                     || v.starts_with("ONEIOS_AUDIO_PROBE_PREFILL=")
++                    || v.starts_with("ONEIOS_AUDIO_LINGER_S=")
+                     || v.starts_with("ONEIOS_CPU_FAST_FIRST=")
+                     || v.starts_with("ONEIOS_CPU_PIN_CORE_CTL=")
+                     || v.starts_with("ONEIOS_CPU_ALL_P=")
+@@ -278,8 +279,12 @@ fn host_device() {
      assert!(
          s25p.config.contains(&"encoder=auto")
              && s25p.config.contains(&"session-mode=takeover")
@@ -64,7 +72,7 @@ index d1a3da7..d4a4e34 100644
              && s25p.config.contains(&"sensors-hz=20")
              && s25p.config.contains(&"ram-session-reserve=2048M")
      );
-@@ -290,6 +294,7 @@ fn host_device() {
+@@ -290,6 +295,7 @@ fn host_device() {
                  "ONEIOS_THERMAL_SOC_SAMPLES=3",
                  "ONEIOS_CPU_FAST_FIRST=1",
                  "ONEIOS_CPU_PIN_CORE_CTL=1",
