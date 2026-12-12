@@ -1,0 +1,43 @@
+diff --git a/runtime/bridges/hw/host_device.rs b/runtime/bridges/hw/host_device.rs
+index ac59461..e9df2f4 100644
+--- a/runtime/bridges/hw/host_device.rs
++++ b/runtime/bridges/hw/host_device.rs
+@@ -296,13 +296,14 @@ static TABLE: [HostDevice; 14] = [
+             "encoder=auto",
+             "session-mode=takeover",
+             "display-ack=send",
+-            "gpu-level=hold",
+-            "gpu-anim-hold-ms=1200",
+-            "cpu-ui-hold-ms=250",
++            "clocks-top=oneui",
++            "gpu-level=deadline",
++            "gpu-anim-hold-ms=400",
++            "cpu-ui-hold-ms=100",
+             "sensors-hz=20",
+             "ram-session-reserve=2048M",
+-            "thermal-cap-uclamp-max=448",
+-            "thermal-cap-dwell-ms=120000",
++            "thermal-cap-uclamp-max=320",
++            "thermal-cap-dwell-ms=60000",
+         ],
+         env: &[
+             "ONEIOS_THERMAL_SOC_TRIPS=1",
+diff --git a/runtime/bridges/hw/test_hw_backend.rs b/runtime/bridges/hw/test_hw_backend.rs
+index d1a3da7..c56c7b8 100644
+--- a/runtime/bridges/hw/test_hw_backend.rs
++++ b/runtime/bridges/hw/test_hw_backend.rs
+@@ -278,8 +278,12 @@ fn host_device() {
+     assert!(
+         s25p.config.contains(&"encoder=auto")
+             && s25p.config.contains(&"session-mode=takeover")
+-            && s25p.config.contains(&"thermal-cap-uclamp-max=448")
+-            && s25p.config.contains(&"thermal-cap-dwell-ms=120000")
++            && s25p.config.contains(&"clocks-top=oneui")
++            && s25p.config.contains(&"gpu-level=deadline")
++            && s25p.config.contains(&"gpu-anim-hold-ms=400")
++            && s25p.config.contains(&"cpu-ui-hold-ms=100")
++            && s25p.config.contains(&"thermal-cap-uclamp-max=320")
++            && s25p.config.contains(&"thermal-cap-dwell-ms=60000")
+             && s25p.config.contains(&"sensors-hz=20")
+             && s25p.config.contains(&"ram-session-reserve=2048M")
+     );
