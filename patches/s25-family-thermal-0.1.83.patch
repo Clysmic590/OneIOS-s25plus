@@ -1,8 +1,24 @@
 diff --git a/runtime/bridges/hw/host_device.rs b/runtime/bridges/hw/host_device.rs
-index ac59461..e9df2f4 100644
+index ac59461..51b9404 100644
 --- a/runtime/bridges/hw/host_device.rs
 +++ b/runtime/bridges/hw/host_device.rs
-@@ -296,13 +296,14 @@ static TABLE: [HostDevice; 14] = [
+@@ -216,6 +216,7 @@ static TABLE: [HostDevice; 14] = [
+             "ONEIOS_CPU_FAST_FIRST=1",
+             "ONEIOS_CPU_PIN_CORE_CTL=1",
+             "ONEIOS_CPU_ALL_P=1",
++            "ONEIOS_AUDIO_LINGER_S=3",
+         ],
+         takeover: true,
+     },
+@@ -262,6 +263,7 @@ static TABLE: [HostDevice; 14] = [
+             "ONEIOS_THERMAL_SKIN=39,42,44,46,47",
+             "ONEIOS_CPU_FAST_FIRST=1",
+             "ONEIOS_CPU_PIN_CORE_CTL=1",
++            "ONEIOS_AUDIO_LINGER_S=3",
+         ],
+         takeover: true,
+     },
+@@ -296,19 +298,21 @@ static TABLE: [HostDevice; 14] = [
              "encoder=auto",
              "session-mode=takeover",
              "display-ack=send",
@@ -22,8 +38,15 @@ index ac59461..e9df2f4 100644
          ],
          env: &[
              "ONEIOS_THERMAL_SOC_TRIPS=1",
+             "ONEIOS_THERMAL_SOC_SAMPLES=3",
+             "ONEIOS_CPU_FAST_FIRST=1",
+             "ONEIOS_CPU_PIN_CORE_CTL=1",
++            "ONEIOS_AUDIO_LINGER_S=3",
+         ],
+         takeover: true,
+     },
 diff --git a/runtime/bridges/hw/test_hw_backend.rs b/runtime/bridges/hw/test_hw_backend.rs
-index d1a3da7..c56c7b8 100644
+index d1a3da7..d4a4e34 100644
 --- a/runtime/bridges/hw/test_hw_backend.rs
 +++ b/runtime/bridges/hw/test_hw_backend.rs
 @@ -278,8 +278,12 @@ fn host_device() {
@@ -40,4 +63,12 @@ index d1a3da7..c56c7b8 100644
 +            && s25p.config.contains(&"thermal-cap-dwell-ms=60000")
              && s25p.config.contains(&"sensors-hz=20")
              && s25p.config.contains(&"ram-session-reserve=2048M")
+     );
+@@ -290,6 +294,7 @@ fn host_device() {
+                 "ONEIOS_THERMAL_SOC_SAMPLES=3",
+                 "ONEIOS_CPU_FAST_FIRST=1",
+                 "ONEIOS_CPU_PIN_CORE_CTL=1",
++                "ONEIOS_AUDIO_LINGER_S=3",
+             ]
+             && s25p.takeover
      );

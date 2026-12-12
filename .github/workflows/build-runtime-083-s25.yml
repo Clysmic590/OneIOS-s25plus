@@ -1,11 +1,11 @@
-name: Build upstream 0.1.83 S25 thermal experiment
+name: Build OneiOS 0.1.83 with S25 family tuning
 
 on:
   workflow_dispatch:
   push:
     paths:
       - .github/workflows/build-runtime-083-s25.yml
-      - patches/s25-plus-thermal-0.1.83.patch
+      - patches/s25-family-thermal-0.1.83.patch
 
 permissions:
   contents: read
@@ -16,7 +16,7 @@ jobs:
     timeout-minutes: 90
     env:
       GH_TOKEN: ${{ github.token }}
-      VERSION: 0.1.83-s25thermal
+      VERSION: 0.1.83-s25tuned
       CARGO_INCREMENTAL: '0'
       CARGO_PROFILE_RELEASE_DEBUG: '0'
       SETUP_QEMU: '0'
@@ -29,12 +29,12 @@ jobs:
           ref: c89f4b0e4bc4a1ce2c78ff9c5696240f5beabd1a
           path: source
           fetch-depth: 1
-      - name: Apply only the S25+ thermal experiment
+      - name: Apply S25 family thermal tuning
         run: |
           set -euo pipefail
-          sed -i 's/\r$//' patches/s25-plus-thermal-0.1.83.patch
-          git -C source apply --check ../patches/s25-plus-thermal-0.1.83.patch
-          git -C source apply ../patches/s25-plus-thermal-0.1.83.patch
+          sed -i 's/\r$//' patches/s25-family-thermal-0.1.83.patch
+          git -C source apply --check ../patches/s25-family-thermal-0.1.83.patch
+          git -C source apply ../patches/s25-family-thermal-0.1.83.patch
           git -C source diff --check
           git -C source -c user.name='S25 build' -c user.email='s25-build@users.noreply.github.com' \
             commit -am 'Apply S25+ thermal experiment on OneiOS 0.1.83'
