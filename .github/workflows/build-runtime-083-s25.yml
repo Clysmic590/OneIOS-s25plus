@@ -1,4 +1,4 @@
-name: Build OneiOS 0.1.83 S25 verified image variant
+name: Build OneiOS 0.1.83 S25 display variant
 
 on:
   workflow_dispatch:
@@ -17,7 +17,7 @@ jobs:
     timeout-minutes: 90
     env:
       GH_TOKEN: ${{ github.token }}
-      VERSION: 0.1.83-s25verify2
+      VERSION: 0.1.83-s25display3
       CARGO_INCREMENTAL: '0'
       CARGO_PROFILE_RELEASE_DEBUG: '0'
       SETUP_QEMU: '0'

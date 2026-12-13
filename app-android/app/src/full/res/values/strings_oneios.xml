@@ -169,9 +169,9 @@
     <string name="oneios_performance_no_data">No session measurements yet</string>
     <string name="oneios_performance_no_samples">Boot iOS, return to One UI, then open this screen. This runtime may not record display or thermal samples.</string>
     <string name="oneios_performance_display">Display</string>
-    <string name="oneios_performance_average">Average display updates</string>
+    <string name="oneios_performance_average">Average guest frames</string>
     <string name="oneios_performance_samples">Recorded intervals</string>
-    <string name="oneios_performance_display_note">Display updates per second are not the frame rate of an individual app.</string>
+    <string name="oneios_performance_display_note">Guest frames per second measure the whole iOS screen, not an individual app.</string>
     <string name="oneios_performance_thermal">Temperature</string>
     <string name="oneios_performance_peak">Peak %1$s</string>
     <string name="oneios_performance_soc">SoC sensor</string>

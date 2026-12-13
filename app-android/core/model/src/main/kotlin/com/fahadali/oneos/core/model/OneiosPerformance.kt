@@ -15,6 +15,7 @@ object OneiosPerformance {
 
     private val hostLine = Regex("""^\[\s*([0-9]+(?:\.[0-9]+)?)\]\s+xnuhost [A-Z] (.*)$""")
     private val displayLine = Regex("""^display: ([0-9]+(?:\.[0-9]+)?) s: flushes ([0-9]+)\b""")
+    private val frameLine = Regex("""^frame: ([0-9]+(?:\.[0-9]+)?) s: ([0-9]+) guest frames\b""")
     private val socValue = Regex("""\bSoC ([0-9]+(?:\.[0-9]+)?) C\b""")
     private val caseValue = Regex("""\bcase ([0-9]+(?:\.[0-9]+)?) C\b""")
     private val batteryValue = Regex("""\bbattery ([0-9]+(?:\.[0-9]+)?) C\b""")
@@ -34,7 +35,9 @@ object OneiosPerformance {
             val text = host.groupValues[2]
             val relative = time - (first ?: time.also { first = it })
             if (relative < 0) continue
-            displayLine.find(text)?.let { match ->
+            // New runtimes report guest frames separately from display acknowledgements.
+            // The old display line can say zero flushes even when hundreds of frames ran.
+            (frameLine.find(text) ?: displayLine.find(text))?.let { match ->
                 val seconds = match.groupValues[1].toDoubleOrNull()
                 val flushes = match.groupValues[2].toDoubleOrNull()
                 if (seconds != null && flushes != null && seconds in 0.01..300.0 && flushes in 0.0..300_000.0) {

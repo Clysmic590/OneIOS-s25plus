@@ -28,4 +28,14 @@ class OneiosPerformanceTest {
         ))
         assertTrue(!report.hasReadings)
     }
+
+    @Test fun readsNewFrameTelemetryEvenWhenDisplayFlushesAreZero() {
+        val report = OneiosPerformance.fromLines(listOf(
+            "[ 151762.852] xnuhost I display: 10 s: 8 frames copied by the helper, 0 flushes of xnuhost's own copy; 414 answered at the send",
+            "[ 151766.399] xnuhost I frame: 10 s: 334 guest frames (33.1/s), 330 of them under 0.5 s apart",
+            "[ 151776.436] xnuhost I frame: 10 s: 390 guest frames (39.0/s)",
+        ))
+        assertEquals(2, report.display.size)
+        assertEquals(36.2, report.displayAverage!!, 0.001)
+    }
 }
