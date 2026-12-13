@@ -163,6 +163,22 @@
     <string name="oneios_switch_refused_tail">Nothing changed. One UI keeps running.</string>
     <!-- Session logs (docs/oneios.md): what the iOS sessions left in the stage, read as root. -->
     <string name="oneios_logs">Session logs</string>
+    <string name="oneios_performance_title">Performance &amp; thermals</string>
+    <string name="oneios_performance_reading">Reading the latest session…</string>
+    <string name="oneios_performance_analyzing">Analyzing the latest session…</string>
+    <string name="oneios_performance_no_data">No session measurements yet</string>
+    <string name="oneios_performance_no_samples">Boot iOS, return to One UI, then open this screen. This runtime may not record display or thermal samples.</string>
+    <string name="oneios_performance_display">Display</string>
+    <string name="oneios_performance_average">Average display updates</string>
+    <string name="oneios_performance_samples">Recorded intervals</string>
+    <string name="oneios_performance_display_note">Display updates per second are not the frame rate of an individual app.</string>
+    <string name="oneios_performance_thermal">Temperature</string>
+    <string name="oneios_performance_peak">Peak %1$s</string>
+    <string name="oneios_performance_soc">SoC sensor</string>
+    <string name="oneios_performance_case">Case sensor</string>
+    <string name="oneios_performance_battery">Battery sensor</string>
+    <string name="oneios_performance_recent_only">Showing only the most recent 4 MiB of this log.</string>
+    <string name="oneios_performance_logs">Open and share session logs yourself. This screen does not upload data.</string>
     <string name="oneios_logs_line">Read what the last iOS sessions logged: how far the boot got, a kernel panic, processes that died, how the session ended</string>
     <string name="oneios_logs_about">What xnuhost, the switch and the return wrote during the last iOS sessions. Root only reads them. A log shared from here is the log as it is on the phone; Collect logs in Last session is the way that removes personal data.</string>
     <string name="oneios_logs_none">No iOS session has logged anything yet</string>

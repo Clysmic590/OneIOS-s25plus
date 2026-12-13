@@ -140,12 +140,14 @@ class OneiosActivity : EdgeToEdgeActivity() {
             isEnabled = !OneiosJob.state.busy && OneiosJob.state.status?.sessionOpen != true
         }
         popup.menu.add(0, 4, 3, "Import access file")
+        popup.menu.add(0, 5, 2, getString(R.string.oneios_performance_title))
         popup.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 1 -> { showAppearance(); true }
                 2 -> { startActivity(OneiosLogsActivity.intent(this)); true }
                 3 -> { OneiosActions.confirmRemove(this); true }
                 4 -> { chooseApproval(); true }
+                5 -> { startActivity(OneiosPerformanceActivity.intent(this)); true }
                 else -> false
             }
         }

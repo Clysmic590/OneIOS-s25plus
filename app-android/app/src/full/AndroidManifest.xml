@@ -75,6 +75,11 @@
             android:label="@string/oneios_logs"
             android:parentActivityName=".ui.OneiosActivity" />
         <activity
+            android:name=".ui.OneiosPerformanceActivity"
+            android:exported="false"
+            android:label="@string/oneios_performance_title"
+            android:parentActivityName=".ui.OneiosActivity" />
+        <activity
             android:name=".ui.OneiosLogActivity"
             android:exported="false"
             android:label="@string/oneios_logs"

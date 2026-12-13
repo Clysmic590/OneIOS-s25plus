@@ -129,6 +129,9 @@ class OneiosLogsActivity : EdgeToEdgeActivity() {
         }
 
         val actions = PrebootCards.section(list)
+        PrebootCards.row(actions, getString(R.string.oneios_performance_title), getString(R.string.oneios_performance_logs), chevron = true) {
+            startActivity(OneiosPerformanceActivity.intent(this))
+        }
         if (s.exporting != null) {
             PrebootCards.row(actions, s.exporting)
             PrebootCards.row(actions, getString(R.string.oneios_logs_stop_share)) { OneiosLogsJob.stopShare() }
