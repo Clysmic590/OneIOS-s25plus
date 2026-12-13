@@ -1,5 +1,5 @@
 diff --git a/runtime/bridges/hw/host_device.rs b/runtime/bridges/hw/host_device.rs
-index ac59461..ef9c67a 100644
+index ac59461..751d40e 100644
 --- a/runtime/bridges/hw/host_device.rs
 +++ b/runtime/bridges/hw/host_device.rs
 @@ -196,7 +196,7 @@ static TABLE: [HostDevice; 14] = [
@@ -36,7 +36,7 @@ index ac59461..ef9c67a 100644
          ],
          takeover: true,
      },
-@@ -290,25 +292,35 @@ static TABLE: [HostDevice; 14] = [
+@@ -290,25 +292,41 @@ static TABLE: [HostDevice; 14] = [
          platforms: &["sun"],
          config: &[
              "panel-fallback=1440x3120@120",
@@ -60,8 +60,11 @@ index ac59461..ef9c67a 100644
 -            "cpu-ui-hold-ms=250",
 +            "clocks-top=oneui",
 +            "gpu-level=deadline",
-+            "gpu-anim-hold-ms=400",
-+            "cpu-ui-hold-ms=100",
++            // The 2026-12-13 S25+ session spent most active frames at Top and
++            // reached 50.1 C case / 49.0 C battery. Shorten burst residency;
++            // keep the deadline governor and 120 Hz capability.
++            "gpu-anim-hold-ms=150",
++            "cpu-ui-hold-ms=50",
              "sensors-hz=20",
              "ram-session-reserve=2048M",
 -            "thermal-cap-uclamp-max=448",
@@ -72,6 +75,9 @@ index ac59461..ef9c67a 100644
          env: &[
              "ONEIOS_THERMAL_SOC_TRIPS=1",
              "ONEIOS_THERMAL_SOC_SAMPLES=3",
++            // Match the other S25 variants: the stronger case response starts
++            // at 47 C instead of waiting for the default 50 C threshold.
++            "ONEIOS_THERMAL_SKIN=39,42,44,46,47",
              "ONEIOS_CPU_FAST_FIRST=1",
              "ONEIOS_CPU_PIN_CORE_CTL=1",
 +            "ONEIOS_AUDIO_LINGER_S=3",
@@ -79,7 +85,7 @@ index ac59461..ef9c67a 100644
          takeover: true,
      },
 diff --git a/runtime/bridges/hw/test_hw_backend.rs b/runtime/bridges/hw/test_hw_backend.rs
-index d1a3da7..6b89693 100644
+index d1a3da7..036680c 100644
 --- a/runtime/bridges/hw/test_hw_backend.rs
 +++ b/runtime/bridges/hw/test_hw_backend.rs
 @@ -109,6 +109,7 @@ fn host_device() {
@@ -122,15 +128,18 @@ index d1a3da7..6b89693 100644
 -            && s25p.config.contains(&"thermal-cap-dwell-ms=120000")
 +            && s25p.config.contains(&"clocks-top=oneui")
 +            && s25p.config.contains(&"gpu-level=deadline")
-+            && s25p.config.contains(&"gpu-anim-hold-ms=400")
-+            && s25p.config.contains(&"cpu-ui-hold-ms=100")
++            && s25p.config.contains(&"gpu-anim-hold-ms=150")
++            && s25p.config.contains(&"cpu-ui-hold-ms=50")
 +            && s25p.config.contains(&"thermal-cap-uclamp-max=320")
 +            && s25p.config.contains(&"thermal-cap-dwell-ms=60000")
              && s25p.config.contains(&"sensors-hz=20")
              && s25p.config.contains(&"ram-session-reserve=2048M")
      );
-@@ -290,6 +309,7 @@ fn host_device() {
+@@ -288,8 +307,10 @@ fn host_device() {
+             == [
+                 "ONEIOS_THERMAL_SOC_TRIPS=1",
                  "ONEIOS_THERMAL_SOC_SAMPLES=3",
++                "ONEIOS_THERMAL_SKIN=39,42,44,46,47",
                  "ONEIOS_CPU_FAST_FIRST=1",
                  "ONEIOS_CPU_PIN_CORE_CTL=1",
 +                "ONEIOS_AUDIO_LINGER_S=3",
