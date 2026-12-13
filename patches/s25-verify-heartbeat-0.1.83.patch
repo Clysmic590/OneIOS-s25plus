@@ -1,8 +1,8 @@
 diff --git a/tools/oneios-tool/crates/oneios-imagebuild/src/lib.rs b/tools/oneios-tool/crates/oneios-imagebuild/src/lib.rs
-index a96eff3..5f3f1da 100644
+index a96eff3..b3e8b8c 100644
 --- a/tools/oneios-tool/crates/oneios-imagebuild/src/lib.rs
 +++ b/tools/oneios-tool/crates/oneios-imagebuild/src/lib.rs
-@@ -1216,7 +1216,30 @@ fn build_with_kits(args: &Args, space: Space, kits: &ImageKits, host: &host::Opt
+@@ -1216,7 +1216,31 @@ fn build_with_kits(args: &Args, space: Space, kits: &ImageKits, host: &host::Opt
      between()?;
      let total: u64 = set_files(&set)?.iter().map(|(_, m)| m.len()).sum();
      job::begin("verify", "bytes", total);
@@ -11,9 +11,10 @@ index a96eff3..5f3f1da 100644
 +    // minutes without reading a counted byte. Keep the manager's silence
 +    // watchdog informed without pretending that verification has advanced.
 +    let verified = std::thread::scope(|scope| {
-+        let running = std::sync::atomic::AtomicBool::new(true);
++        let running = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
 +        let heartbeat = job::listening().then(|| {
-+            scope.spawn(|| {
++            let running = std::sync::Arc::clone(&running);
++            scope.spawn(move || {
 +                while running.load(std::sync::atomic::Ordering::Acquire) {
 +                    std::thread::park_timeout(std::time::Duration::from_secs(20));
 +                    if running.load(std::sync::atomic::Ordering::Acquire) {
