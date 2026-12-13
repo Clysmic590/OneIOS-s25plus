@@ -267,7 +267,7 @@ index 168bee3..fa14c71 100644
      // what is worth a message
      let (a, mut b) = (s.clone(), s.clone());
 diff --git a/runtime/xnuhost/src/session/bridges.rs b/runtime/xnuhost/src/session/bridges.rs
-index 8929447..41ea092 100644
+index 8929447..2b68bff 100644
 --- a/runtime/xnuhost/src/session/bridges.rs
 +++ b/runtime/xnuhost/src/session/bridges.rs
 @@ -3,8 +3,8 @@
@@ -334,6 +334,17 @@ index 8929447..41ea092 100644
          if ceiling != 0 && !topts.cap_off {
              logi!(
                  "thermal: the step keeps every core and sets uclamp.max {} on the vCPUs and the iOS threads instead \
+@@ -1499,8 +1530,8 @@ pub fn request_shutdown() -> bool {
+ #[cfg(test)]
+ mod tests {
+     use super::{
+-        clamp_for_own_uclamp, motion_interval_ns, resolve_oslog_path_from, vcpu_ceiling_setattr,
+-        SCHED_FLAG_UCLAMP_BOTH, SCHED_FLAG_UCLAMP_MAX,
++        clamp_for_own_uclamp, motion_interval_ns, resolve_oslog_path_from, thermal_progressive_ceiling,
++        vcpu_ceiling_setattr, SCHED_FLAG_UCLAMP_BOTH, SCHED_FLAG_UCLAMP_MAX,
+     };
+     use crate::cpu;
+     use std::path::PathBuf;
 @@ -1558,6 +1589,13 @@ mod tests {
  
      #[test]
