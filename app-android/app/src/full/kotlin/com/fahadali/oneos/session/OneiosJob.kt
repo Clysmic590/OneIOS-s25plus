@@ -266,11 +266,19 @@ object OneiosJob : BackgroundJob<OneiosJob.State>(State(), "oneos-oneios") {
         }
     }
 
+    /** OneiOS never uses the Advanced screen-lock override for other systems. */
+    fun screenLockProblem(ctx: Context): String? = when (FactProbe.screenLockSet(ctx)) {
+        true -> "Remove your One UI screen lock before switching to iOS. In Settings, set Screen lock type to None or Swipe, then try again."
+        false -> null
+        null -> "Could not check the One UI screen lock. Switching is blocked until the lock state can be checked."
+    }
+
     /**
      * The switch. [ticked] is the experimental acknowledgement. The app and root preflight both have to pass,
      * and a refusal changes nothing. When it works One UI's framework stops, and this app with it.
      */
     fun switch(ctx: Context, ticked: Boolean) = job(ctx, Phase.SWITCHING, OneiosFlow.Job.SWITCH, "Checking before the switch…") { app ->
+        screenLockProblem(app)?.let { throw Failed(it) }
         val profile = Profiles.resolve(FactProbe(app).collect(RootProbe(app).signals())).profile
         val gate = OneiosSystem.gate(profile, ticked)
         if (gate.level != Level.OK) throw Failed(if (gate.level == Level.BLOCK) gate.detail else "Tick the box first: ${gate.title}.")
@@ -282,6 +290,8 @@ object OneiosJob : BackgroundJob<OneiosJob.State>(State(), "oneos-oneios") {
             if (cancelled) throw Failed("stopped")
             must(root(app, OneiosRoot.Verb.SCRIPT, listOf(s.name, s.bytes.size.toString(), s.sha256), RootShell.Feed { it.write(s.bytes) }))
         }
+        // Check again at the commit point in case the lock changed while the scripts were staged.
+        screenLockProblem(app)?.let { throw Failed(it) }
         must(root(app, OneiosRoot.Verb.SWITCH, listOf(BuildConfig.VERSION_CODE.toString(), "1"), silenceMs = 180_000))
         "Switching to ${OneiosSystem.SHORT_NAME}…"
     }

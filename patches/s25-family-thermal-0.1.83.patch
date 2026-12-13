@@ -1,7 +1,16 @@
 diff --git a/runtime/bridges/hw/host_device.rs b/runtime/bridges/hw/host_device.rs
-index ac59461..51b9404 100644
+index ac59461..114c92b 100644
 --- a/runtime/bridges/hw/host_device.rs
 +++ b/runtime/bridges/hw/host_device.rs
+@@ -196,7 +196,7 @@ static TABLE: [HostDevice; 14] = [
+             "artwork-subtype=2556",
+             "corner-radius=19",
+             "hz=60",
+-            "boot-args-add=oneios-hid-buttons-builtin=1 oneios-button-haptics=1 oneios-malloc-reclaim=backboardd,SpringBoard oneios-icons-generation=8 oneios-disable-jobs-add=com.apple.mediaanalysisd,com.apple.mediaanalysisd.service,com.apple.intelligenceflowd,com.apple.intelligenceplatformd,com.apple.PerfPowerServices,com.apple.biomed,com.apple.modelcatalogd oneios-airfair-deadline=1 oneios-gpu-role=1 oneios-screenrec=1 oneios-prewarm=1 oneios-prewarm-archive=1 oneios-prox=1 oneios-baro=1 oneios-fault-around=8",
++            "boot-args-add=oneios-hid-buttons-builtin=1 oneios-button-haptics=1 oneios-malloc-reclaim=backboardd,SpringBoard oneios-icons-generation=8 oneios-disable-jobs-add=com.apple.mediaanalysisd,com.apple.mediaanalysisd.service,com.apple.intelligenceflowd,com.apple.intelligenceplatformd,com.apple.PerfPowerServices,com.apple.biomed,com.apple.modelcatalogd oneios-airfair-deadline=1 oneios-gpu-role=1 oneios-screenrec=1 oneios-prewarm=0 oneios-prewarm-archive=0 oneios-prox=1 oneios-baro=1 oneios-fault-around=8",
+             "pen=auto",
+             "encoder=auto",
+             "session-mode=takeover",
 @@ -216,6 +216,7 @@ static TABLE: [HostDevice; 14] = [
              "ONEIOS_CPU_FAST_FIRST=1",
              "ONEIOS_CPU_PIN_CORE_CTL=1",
@@ -10,6 +19,15 @@ index ac59461..51b9404 100644
          ],
          takeover: true,
      },
+@@ -240,7 +241,7 @@ static TABLE: [HostDevice; 14] = [
+             // The panel's rounded corners: 34 dp in the stock ROM's own framework overlay (102 px at @3x; NoNameBuilder/OneiOS 120df342).
+             "corner-radius=34",
+             // Side keys and power key as built-in Consumer Control buttons (NoNameBuilder/OneiOS 23b9b85f) + flagship thermal/efficiency defaults.
+-            "boot-args-add=oneios-hid-buttons-builtin=1 oneios-button-haptics=1 oneios-malloc-reclaim=backboardd,SpringBoard oneios-icons-generation=8 oneios-disable-jobs-add=com.apple.PerfPowerServices,com.apple.mediaanalysisd,com.apple.mediaanalysisd.service,com.apple.intelligenceflowd,com.apple.intelligenceplatformd oneios-airfair-deadline=1 oneios-gpu-role=1 oneios-screenrec=1 oneios-prewarm=1 oneios-prewarm-archive=1 oneios-prox=1 oneios-baro=1",
++            "boot-args-add=oneios-hid-buttons-builtin=1 oneios-button-haptics=1 oneios-malloc-reclaim=backboardd,SpringBoard oneios-icons-generation=8 oneios-disable-jobs-add=com.apple.PerfPowerServices,com.apple.mediaanalysisd,com.apple.mediaanalysisd.service,com.apple.intelligenceflowd,com.apple.intelligenceplatformd oneios-airfair-deadline=1 oneios-gpu-role=1 oneios-screenrec=1 oneios-prewarm=0 oneios-prewarm-archive=0 oneios-prox=1 oneios-baro=1",
+             // Case temperature from the stock android.hardware.thermal HAL (SKIN), with files as fallback (NoNameBuilder/OneiOS 9bed1282).
+             "hw-backend-thermal=treble",
+             "hw-backend-fallback=1",
 @@ -262,6 +263,7 @@ static TABLE: [HostDevice; 14] = [
              "ONEIOS_THERMAL_SKIN=39,42,44,46,47",
              "ONEIOS_CPU_FAST_FIRST=1",
@@ -18,7 +36,14 @@ index ac59461..51b9404 100644
          ],
          takeover: true,
      },
-@@ -296,19 +298,21 @@ static TABLE: [HostDevice; 14] = [
+@@ -290,25 +292,27 @@ static TABLE: [HostDevice; 14] = [
+         platforms: &["sun"],
+         config: &[
+             "panel-fallback=1440x3120@120",
+-            "boot-args-add=oneios-hid-buttons-builtin=1 oneios-button-haptics=1 oneios-malloc-reclaim=backboardd,SpringBoard oneios-icons-generation=8 oneios-disable-jobs-add=com.apple.PerfPowerServices,com.apple.mediaanalysisd,com.apple.mediaanalysisd.service,com.apple.intelligenceflowd,com.apple.intelligenceplatformd oneios-airfair-deadline=1 oneios-gpu-role=1 oneios-screenrec=1 oneios-prewarm=1 oneios-prewarm-archive=1 oneios-prox=1 oneios-baro=1",
++            "boot-args-add=oneios-hid-buttons-builtin=1 oneios-button-haptics=1 oneios-malloc-reclaim=backboardd,SpringBoard oneios-icons-generation=8 oneios-disable-jobs-add=com.apple.PerfPowerServices,com.apple.mediaanalysisd,com.apple.mediaanalysisd.service,com.apple.intelligenceflowd,com.apple.intelligenceplatformd oneios-airfair-deadline=1 oneios-gpu-role=1 oneios-screenrec=1 oneios-prewarm=0 oneios-prewarm-archive=0 oneios-prox=1 oneios-baro=1",
+             "hw-backend-haptics=treble",
+             "hw-backend-fallback=1",
              "encoder=auto",
              "session-mode=takeover",
              "display-ack=send",
@@ -46,7 +71,7 @@ index ac59461..51b9404 100644
          takeover: true,
      },
 diff --git a/runtime/bridges/hw/test_hw_backend.rs b/runtime/bridges/hw/test_hw_backend.rs
-index d1a3da7..4a7c187 100644
+index d1a3da7..508669c 100644
 --- a/runtime/bridges/hw/test_hw_backend.rs
 +++ b/runtime/bridges/hw/test_hw_backend.rs
 @@ -109,6 +109,7 @@ fn host_device() {
@@ -57,7 +82,21 @@ index d1a3da7..4a7c187 100644
                      || v.starts_with("ONEIOS_CPU_FAST_FIRST=")
                      || v.starts_with("ONEIOS_CPU_PIN_CORE_CTL=")
                      || v.starts_with("ONEIOS_CPU_ALL_P=")
-@@ -278,8 +279,12 @@ fn host_device() {
+@@ -268,6 +269,13 @@ fn host_device() {
+     let p = phone(&tmp, "s25plus-rom", "SM-S936B", "custom", "sun", "SM8750", "QTI");
+     assert_eq!(detect(&p, &empty), ("galaxy-s25-plus", "matched by ro.product.model=SM-S936B".to_owned()));
+     let s25p = host_find("galaxy-s25-plus").unwrap();
++    // Keep the Metal renderer, but do not replay or compile its pipeline cache
++    // in the background on the three S25 variants while measuring idle heat.
++    for model in ["galaxy-s25", "galaxy-s25-plus", "galaxy-s25-ultra"] {
++        let profile = host_find(model).unwrap();
++        assert!(profile.config.iter().any(|entry| entry.starts_with("boot-args-add=")
++            && entry.contains("oneios-prewarm=0 oneios-prewarm-archive=0")));
++    }
+     assert!(
+         s25p.config.contains(&"panel-fallback=1440x3120@120") && !s25p.config.iter().any(|c| c.contains("1080x2340"))
+     );
+@@ -278,8 +286,12 @@ fn host_device() {
      assert!(
          s25p.config.contains(&"encoder=auto")
              && s25p.config.contains(&"session-mode=takeover")
@@ -72,7 +111,7 @@ index d1a3da7..4a7c187 100644
              && s25p.config.contains(&"sensors-hz=20")
              && s25p.config.contains(&"ram-session-reserve=2048M")
      );
-@@ -290,6 +295,7 @@ fn host_device() {
+@@ -290,6 +302,7 @@ fn host_device() {
                  "ONEIOS_THERMAL_SOC_SAMPLES=3",
                  "ONEIOS_CPU_FAST_FIRST=1",
                  "ONEIOS_CPU_PIN_CORE_CTL=1",

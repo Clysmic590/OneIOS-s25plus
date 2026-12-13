@@ -29,6 +29,14 @@ internal object OneiosSwitchConfirm {
     fun show(a: AppCompatActivity) {
         val s = OneiosJob.state
         if (s.busy) return
+        OneiosJob.screenLockProblem(a)?.let { problem ->
+            AlertDialog.Builder(a)
+                .setTitle("Screen lock must be off")
+                .setMessage(problem)
+                .setPositiveButton(android.R.string.ok, null)
+                .show()
+            return
+        }
         if (!s.flow.ready) {
             // Root's last check no longer passes (the page shows why): check again instead of asking.
             OneiosJob.refresh(a)

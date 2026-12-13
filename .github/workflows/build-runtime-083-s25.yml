@@ -1,4 +1,4 @@
-name: Build OneiOS 0.1.83 with S25 family tuning
+name: Build OneiOS 0.1.83 S25 idle thermal variant
 
 on:
   workflow_dispatch:
@@ -16,7 +16,7 @@ jobs:
     timeout-minutes: 90
     env:
       GH_TOKEN: ${{ github.token }}
-      VERSION: 0.1.83-s25tuned
+      VERSION: 0.1.83-s25idle
       CARGO_INCREMENTAL: '0'
       CARGO_PROFILE_RELEASE_DEBUG: '0'
       SETUP_QEMU: '0'
@@ -37,7 +37,7 @@ jobs:
           git -C source apply ../patches/s25-family-thermal-0.1.83.patch
           git -C source diff --check
           git -C source -c user.name='S25 build' -c user.email='s25-build@users.noreply.github.com' \
-            commit -am 'Apply S25+ thermal experiment on OneiOS 0.1.83'
+            commit -am 'Apply S25 family idle thermal variant on OneiOS 0.1.83'
           echo "SOURCE_COMMIT=$(git -C source rev-parse HEAD)" >> "$GITHUB_ENV"
       - name: Set up Android and Rust build tools
         working-directory: source
