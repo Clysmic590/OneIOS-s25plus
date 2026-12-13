@@ -1,4 +1,4 @@
-name: Build OneiOS 0.1.83 S25 idle thermal variant
+name: Build OneiOS 0.1.83 S25 verified image variant
 
 on:
   workflow_dispatch:
@@ -6,6 +6,7 @@ on:
     paths:
       - .github/workflows/build-runtime-083-s25.yml
       - patches/s25-family-thermal-0.1.83.patch
+      - patches/s25-verify-heartbeat-0.1.83.patch
 
 permissions:
   contents: read
@@ -16,7 +17,7 @@ jobs:
     timeout-minutes: 90
     env:
       GH_TOKEN: ${{ github.token }}
-      VERSION: 0.1.83-s25idle
+      VERSION: 0.1.83-s25verify
       CARGO_INCREMENTAL: '0'
       CARGO_PROFILE_RELEASE_DEBUG: '0'
       SETUP_QEMU: '0'
@@ -35,9 +36,11 @@ jobs:
           sed -i 's/\r$//' patches/s25-family-thermal-0.1.83.patch
           git -C source apply --check ../patches/s25-family-thermal-0.1.83.patch
           git -C source apply ../patches/s25-family-thermal-0.1.83.patch
+          git -C source apply --check ../patches/s25-verify-heartbeat-0.1.83.patch
+          git -C source apply ../patches/s25-verify-heartbeat-0.1.83.patch
           git -C source diff --check
           git -C source -c user.name='S25 build' -c user.email='s25-build@users.noreply.github.com' \
-            commit -am 'Apply S25 family idle thermal variant on OneiOS 0.1.83'
+            commit -am 'Apply S25 thermal and image verification fixes on OneiOS 0.1.83'
           echo "SOURCE_COMMIT=$(git -C source rev-parse HEAD)" >> "$GITHUB_ENV"
       - name: Set up Android and Rust build tools
         working-directory: source

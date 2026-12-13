@@ -1,0 +1,36 @@
+diff --git a/tools/oneios-tool/crates/oneios-imagebuild/src/lib.rs b/tools/oneios-tool/crates/oneios-imagebuild/src/lib.rs
+index a96eff3..5f3f1da 100644
+--- a/tools/oneios-tool/crates/oneios-imagebuild/src/lib.rs
++++ b/tools/oneios-tool/crates/oneios-imagebuild/src/lib.rs
+@@ -1216,7 +1216,30 @@ fn build_with_kits(args: &Args, space: Space, kits: &ImageKits, host: &host::Opt
+     between()?;
+     let total: u64 = set_files(&set)?.iter().map(|(_, m)| m.len()).sum();
+     job::begin("verify", "bytes", total);
+-    let said = oneios_image::verify_set(&set_s, false).map_err(|e| match job::stop_reason() {
++    // Hashing counts bytes, but the final APFS compressed-file scan can run for
++    // minutes without reading a counted byte. Keep the manager's silence
++    // watchdog informed without pretending that verification has advanced.
++    let verified = std::thread::scope(|scope| {
++        let running = std::sync::atomic::AtomicBool::new(true);
++        let heartbeat = job::listening().then(|| {
++            scope.spawn(|| {
++                while running.load(std::sync::atomic::Ordering::Acquire) {
++                    std::thread::park_timeout(std::time::Duration::from_secs(20));
++                    if running.load(std::sync::atomic::Ordering::Acquire) {
++                        job::event("heartbeat", &[]);
++                    }
++                }
++            })
++        });
++        let result = oneios_image::verify_set(&set_s, false);
++        running.store(false, std::sync::atomic::Ordering::Release);
++        if let Some(thread) = heartbeat {
++            thread.thread().unpark();
++            let _ = thread.join();
++        }
++        result
++    });
++    let said = verified.map_err(|e| match job::stop_reason() {
+         Some(stop) => Stop::Stopped(stop),
+         None => refused("mismatch", e.to_string()),
+     })?;
