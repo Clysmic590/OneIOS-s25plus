@@ -1,5 +1,5 @@
 diff --git a/runtime/bridges/hw/host_device.rs b/runtime/bridges/hw/host_device.rs
-index ac59461..751d40e 100644
+index ac59461..4b23a88 100644
 --- a/runtime/bridges/hw/host_device.rs
 +++ b/runtime/bridges/hw/host_device.rs
 @@ -196,7 +196,7 @@ static TABLE: [HostDevice; 14] = [
@@ -36,7 +36,7 @@ index ac59461..751d40e 100644
          ],
          takeover: true,
      },
-@@ -290,25 +292,41 @@ static TABLE: [HostDevice; 14] = [
+@@ -290,25 +292,42 @@ static TABLE: [HostDevice; 14] = [
          platforms: &["sun"],
          config: &[
              "panel-fallback=1440x3120@120",
@@ -78,6 +78,7 @@ index ac59461..751d40e 100644
 +            // Match the other S25 variants: the stronger case response starts
 +            // at 47 C instead of waiting for the default 50 C threshold.
 +            "ONEIOS_THERMAL_SKIN=39,42,44,46,47",
++            "ONEIOS_THERMAL_PROGRESSIVE=1",
              "ONEIOS_CPU_FAST_FIRST=1",
              "ONEIOS_CPU_PIN_CORE_CTL=1",
 +            "ONEIOS_AUDIO_LINGER_S=3",
@@ -85,18 +86,20 @@ index ac59461..751d40e 100644
          takeover: true,
      },
 diff --git a/runtime/bridges/hw/test_hw_backend.rs b/runtime/bridges/hw/test_hw_backend.rs
-index d1a3da7..036680c 100644
+index d1a3da7..325b15e 100644
 --- a/runtime/bridges/hw/test_hw_backend.rs
 +++ b/runtime/bridges/hw/test_hw_backend.rs
-@@ -109,6 +109,7 @@ fn host_device() {
+@@ -108,7 +108,9 @@ fn host_device() {
+                     || v.starts_with("ONEIOS_THERMAL_SOC_TRIPS=")
                      || v.starts_with("ONEIOS_THERMAL_SOC_SAMPLES=")
                      || v.starts_with("ONEIOS_THERMAL_SKIN=")
++                    || v.starts_with("ONEIOS_THERMAL_PROGRESSIVE=")
                      || v.starts_with("ONEIOS_AUDIO_PROBE_PREFILL=")
 +                    || v.starts_with("ONEIOS_AUDIO_LINGER_S=")
                      || v.starts_with("ONEIOS_CPU_FAST_FIRST=")
                      || v.starts_with("ONEIOS_CPU_PIN_CORE_CTL=")
                      || v.starts_with("ONEIOS_CPU_ALL_P=")
-@@ -268,8 +269,22 @@ fn host_device() {
+@@ -268,8 +270,25 @@ fn host_device() {
      let p = phone(&tmp, "s25plus-rom", "SM-S936B", "custom", "sun", "SM8750", "QTI");
      assert_eq!(detect(&p, &empty), ("galaxy-s25-plus", "matched by ro.product.model=SM-S936B".to_owned()));
      let s25p = host_find("galaxy-s25-plus").unwrap();
@@ -104,8 +107,11 @@ index d1a3da7..036680c 100644
 +    // in the background on the three S25 variants while measuring idle heat.
 +    for model in ["galaxy-s25", "galaxy-s25-plus", "galaxy-s25-ultra"] {
 +        let profile = host_find(model).unwrap();
-+        assert!(profile.config.iter().any(|entry| entry.starts_with("boot-args-add=")
-+            && entry.contains("oneios-prewarm=0 oneios-prewarm-archive=0")));
++        assert!(profile
++            .config
++            .iter()
++            .any(|entry| entry.starts_with("boot-args-add=")
++                && entry.contains("oneios-prewarm=0 oneios-prewarm-archive=0")));
 +    }
      assert!(
 -        s25p.config.contains(&"panel-fallback=1440x3120@120") && !s25p.config.iter().any(|c| c.contains("1080x2340"))
@@ -120,7 +126,7 @@ index d1a3da7..036680c 100644
      );
      assert!(s25p.config.iter().any(|c| c.starts_with("boot-args-add=")
          && c.contains("oneios-hid-buttons-builtin=1")
-@@ -278,8 +293,12 @@ fn host_device() {
+@@ -278,8 +297,12 @@ fn host_device() {
      assert!(
          s25p.config.contains(&"encoder=auto")
              && s25p.config.contains(&"session-mode=takeover")
@@ -135,14 +141,210 @@ index d1a3da7..036680c 100644
              && s25p.config.contains(&"sensors-hz=20")
              && s25p.config.contains(&"ram-session-reserve=2048M")
      );
-@@ -288,8 +307,10 @@ fn host_device() {
+@@ -288,8 +311,11 @@ fn host_device() {
              == [
                  "ONEIOS_THERMAL_SOC_TRIPS=1",
                  "ONEIOS_THERMAL_SOC_SAMPLES=3",
 +                "ONEIOS_THERMAL_SKIN=39,42,44,46,47",
++                "ONEIOS_THERMAL_PROGRESSIVE=1",
                  "ONEIOS_CPU_FAST_FIRST=1",
                  "ONEIOS_CPU_PIN_CORE_CTL=1",
 +                "ONEIOS_AUDIO_LINGER_S=3",
              ]
              && s25p.takeover
      );
+diff --git a/runtime/bridges/thermal/mod.rs b/runtime/bridges/thermal/mod.rs
+index 646e9e4..71d35b1 100644
+--- a/runtime/bridges/thermal/mod.rs
++++ b/runtime/bridges/thermal/mod.rs
+@@ -224,7 +224,7 @@ pub struct State {
+     pub skin_level: u32,
+     pub soc_level: u32,
+     pub battery_level: u32,
+-    /// xnuhost's step: cap_for (0, or CAP_CRITICAL)
++    /// Host step: cap_for (0 or CAP_CRITICAL), or 0..4 with opt-in progressive limits.
+     pub cap: u32,
+     pub raw: Raw,
+     /// The last SoC readings that were not missing, newest first.
+@@ -308,6 +308,23 @@ pub fn cap_for(s: &State) -> u32 {
+     }
+ }
+ 
++/// Optional graduated host cap. The default policy remains `cap_for`; this
++/// only runs when a device profile explicitly opts in and uses uclamp ceilings.
++/// SoC junction temperature stays under the phone kernel's own thermal rules.
++pub fn progressive_cap_for(s: &State) -> u32 {
++    if s.skin_level >= SLEEPING || s.battery_level >= TRAPPING {
++        4
++    } else if s.skin_level >= TRAPPING {
++        3
++    } else if s.skin_level >= HEAVY || s.battery_level >= HEAVY {
++        2
++    } else if s.skin_level >= MODERATE {
++        1
++    } else {
++        0
++    }
++}
++
+ /// The cap after the dwell (`thermal-cap-dwell-ms`, 0: off, today's behaviour). A raise applies at once (cooling later
+ /// is never wrong); a drop applies only once the last applied cap has stood `dwell_ms` — until then the previous cap
+ /// stays. The S24 Ultra rides its 48-50 C sleep threshold under a load that does not end: SLEEPING in at 50.0 C (the
+diff --git a/runtime/bridges/thermal/session.rs b/runtime/bridges/thermal/session.rs
+index 069b6ff..22c0793 100644
+--- a/runtime/bridges/thermal/session.rs
++++ b/runtime/bridges/thermal/session.rs
+@@ -42,6 +42,8 @@ pub struct Options {
+     /// The critical cell step is off whatever the environment says (xnuhost's `thermal-cap=0`, the default): the
+     /// level still goes to iOS, the CPU keeps every core. See [`cap_for`].
+     pub cap_off: bool,
++    /// Opt-in graduated host cap, only used with a per-thread uclamp ceiling.
++    pub progressive_cap: bool,
+     /// 0: none (today). `thermal-cap-dwell-ms`: once the step stands, a lower one applies only after this long (a
+     /// raise applies at once); see [`super::dwell_cap`] and the S24 Ultra's threshold ride it stops.
+     pub cap_dwell_ms: u32,
+@@ -145,6 +147,7 @@ struct Shared {
+     limits: Limits,
+     poll: Duration,
+     cap_off: bool,
++    progressive_cap: bool,
+     cap_dwell_ms: u32,
+     load_ms: u32,
+     run: Mutex<Run>,
+@@ -242,6 +245,9 @@ impl Shared {
+     fn step(&self, run: &mut Run) {
+         let raw = self.sensors_read(run);
+         let mut next = decide(&self.limits, &raw, Some(&run.now));
++        if self.progressive_cap {
++            next.cap = super::progressive_cap_for(&next);
++        }
+         if self.cap_off {
+             next.cap = 0;
+         }
+@@ -421,6 +427,7 @@ impl Thermal {
+             limits,
+             poll: Duration::from_millis(poll_ms.into()),
+             cap_off,
++            progressive_cap: o.progressive_cap,
+             cap_dwell_ms,
+             load_ms,
+             run: Mutex::new(Run { load, battery_units, clocks, ..empty_run() }),
+@@ -430,6 +437,9 @@ impl Thermal {
+             let mut run = lock(&shared.run);
+             let raw = shared.sensors_read(&mut run);
+             run.now = decide(&shared.limits, &raw, None);
++            if shared.progressive_cap {
++                run.now.cap = super::progressive_cap_for(&run.now);
++            }
+             if shared.cap_off {
+                 run.now.cap = 0;
+             }
+diff --git a/runtime/bridges/thermal/tests.rs b/runtime/bridges/thermal/tests.rs
+index 168bee3..fa14c71 100644
+--- a/runtime/bridges/thermal/tests.rs
++++ b/runtime/bridges/thermal/tests.rs
+@@ -130,6 +130,22 @@ fn rules() {
+     at.skin_level = NOMINAL;
+     at.battery_level = TRAPPING;
+     assert_eq!(cap_for(&at), CAP_CRITICAL);
++    // The S25+ opt-in limits heat gradually while leaving the default rule intact.
++    assert_eq!(progressive_cap_for(&State::default()), 0);
++    at.battery_level = NOMINAL;
++    at.skin_level = MODERATE;
++    assert_eq!(progressive_cap_for(&at), 1);
++    at.skin_level = HEAVY;
++    assert_eq!(progressive_cap_for(&at), 2);
++    at.skin_level = TRAPPING;
++    assert_eq!(progressive_cap_for(&at), 3);
++    at.skin_level = SLEEPING;
++    assert_eq!(progressive_cap_for(&at), 4);
++    at.skin_level = NOMINAL;
++    at.battery_level = HEAVY;
++    assert_eq!(progressive_cap_for(&at), 2);
++    at.battery_level = TRAPPING;
++    assert_eq!(progressive_cap_for(&at), 4);
+     assert!(level_name(TRAPPING) == "trapping" && level_name(7) == "?");
+     // what is worth a message
+     let (a, mut b) = (s.clone(), s.clone());
+diff --git a/runtime/xnuhost/src/session/bridges.rs b/runtime/xnuhost/src/session/bridges.rs
+index 8929447..41ea092 100644
+--- a/runtime/xnuhost/src/session/bridges.rs
++++ b/runtime/xnuhost/src/session/bridges.rs
+@@ -3,8 +3,8 @@
+ //! thermal steps, the network (the phone's Wi-Fi, a tap, the stand-in radio), sound, the camera, the video encoder.
+ //! Each one whose Linux side is missing says so and is left out; nothing else changes.
+ 
+-use std::sync::atomic::AtomicU32;
+ use std::sync::atomic::Ordering::{AcqRel, Acquire, Relaxed, Release};
++use std::sync::atomic::{AtomicBool, AtomicU32};
+ use std::sync::{Arc, Mutex, OnceLock};
+ use std::time::Duration;
+ 
+@@ -154,6 +154,28 @@ fn cpufreq_apply(vcpu: usize, util: u32) {
+ /// thermal-cap-uclamp-max (0: off, the default): the thermal step's uclamp.max ceiling in place of fewer cores
+ /// ([`set_thermal_ceiling`]; `cpu::THERMAL_UCLAMP_MAX` says why).
+ static THERMAL_CEILING: AtomicU32 = AtomicU32::new(0);
++static THERMAL_PROGRESSIVE: AtomicBool = AtomicBool::new(false);
++
++/// Only an opted-in device uses intermediate ceilings. Keep every vCPU on its
++/// assigned host core; reducing the core mask can stall a vCPU holding an XNU lock.
++fn thermal_progressive_ceiling(cap: u32, final_ceiling: u32, enabled: bool) -> Option<u32> {
++    if final_ceiling == 0 || final_ceiling >= 1024 {
++        return None;
++    }
++    if !enabled {
++        return cpu::thermal_ceiling(cap, final_ceiling);
++    }
++    Some(
++        match cap {
++            0 => 1024,
++            1 => 768,
++            2 => 640,
++            3 => 448,
++            _ => final_ceiling,
++        }
++        .max(final_ceiling),
++    )
++}
+ 
+ /// Sets thermal-cap-uclamp-max's ceiling (1..=1023; 0 off) before the thermal bridge opens: the config key's value, or
+ /// else `ONEIOS_THERMAL_CAP_UCLAMP_MAX` from xnuhost's environment.
+@@ -167,7 +189,9 @@ pub fn set_thermal_ceiling(ceiling: u32) {
+ fn thermal_step(state: &thermal::State) {
+     let Some(p) = PLACEMENT.get() else { return };
+     let Some(host) = &p.host else { return };
+-    if let Some(hi) = cpu::thermal_ceiling(state.cap, THERMAL_CEILING.load(Relaxed)) {
++    if let Some(hi) =
++        thermal_progressive_ceiling(state.cap, THERMAL_CEILING.load(Relaxed), THERMAL_PROGRESSIVE.load(Relaxed))
++    {
+         // thermal-cap-uclamp-max (opt-in): every vCPU keeps its cores (the plan is not narrowed, no thread is moved);
+         // the step sets uclamp.max (and lowers uclamp.min <= hi atomically so Linux never rejects with EINVAL) on
+         // every vCPU thread now and on each iOS thread at its next release (cpu::THERMAL_UCLAMP_MAX, task.rs
+@@ -1001,6 +1025,13 @@ impl Bridges {
+             std::env::var("ONEIOS_THERMAL_CAP_UCLAMP_MAX").ok().map_or(0, |text| cpu::parse_thermal_ceiling(&text))
+         });
+         set_thermal_ceiling(ceiling);
++        topts.progressive_cap = !topts.cap_off
++            && (1..1024).contains(&ceiling)
++            && std::env::var("ONEIOS_THERMAL_PROGRESSIVE").is_ok_and(|v| v == "1");
++        THERMAL_PROGRESSIVE.store(topts.progressive_cap, Relaxed);
++        if topts.progressive_cap {
++            logi!("thermal: graduated S25+ uclamp.max at case 42/44/46/47 C: 768/640/448/{}", ceiling);
++        }
+         if ceiling != 0 && !topts.cap_off {
+             logi!(
+                 "thermal: the step keeps every core and sets uclamp.max {} on the vCPUs and the iOS threads instead \
+@@ -1558,6 +1589,13 @@ mod tests {
+ 
+     #[test]
+     fn thermal_ceiling_uclamp_helpers() {
++        assert_eq!(thermal_progressive_ceiling(0, 320, true), Some(1024));
++        assert_eq!(thermal_progressive_ceiling(1, 320, true), Some(768));
++        assert_eq!(thermal_progressive_ceiling(2, 320, true), Some(640));
++        assert_eq!(thermal_progressive_ceiling(3, 320, true), Some(448));
++        assert_eq!(thermal_progressive_ceiling(4, 320, true), Some(320));
++        assert_eq!(thermal_progressive_ceiling(2, 320, false), Some(320));
++        assert_eq!(thermal_progressive_ceiling(4, 0, true), None);
+         // Uncapped (1024): requested floors pass through unchanged.
+         assert_eq!(clamp_for_own_uclamp(0, 1024), 0);
+         assert_eq!(clamp_for_own_uclamp(897, 1024), 897);

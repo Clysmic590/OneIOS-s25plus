@@ -1,4 +1,4 @@
-name: Build OneiOS 0.1.83 S25 cooler variant
+name: Build OneiOS 0.1.83 S25 progressive thermals
 
 on:
   workflow_dispatch:
@@ -17,7 +17,7 @@ jobs:
     timeout-minutes: 90
     env:
       GH_TOKEN: ${{ github.token }}
-      VERSION: 0.1.83-s25cool4
+      VERSION: 0.1.83-s25thermal5
       CARGO_INCREMENTAL: '0'
       CARGO_PROFILE_RELEASE_DEBUG: '0'
       SETUP_QEMU: '0'
@@ -54,7 +54,10 @@ jobs:
           test -d external/XnuPrelink/fixtures
       - name: Check S25 profile regression
         working-directory: source
-        run: cargo test --locked --manifest-path runtime/Cargo.toml -p onebridges --lib hw::test_hw_backend::host_device
+        run: |
+          cargo test --locked --manifest-path runtime/Cargo.toml -p onebridges --lib hw::test_hw_backend::host_device
+          cargo test --locked --manifest-path runtime/Cargo.toml -p onebridges --lib thermal::tests::rules
+          cargo test --locked --manifest-path runtime/Cargo.toml -p xnuhost --lib session::bridges::tests::thermal_ceiling_uclamp_helpers
       - name: Stage upstream's pinned kernels and guest plug-ins
         working-directory: source
         run: .github/scripts/stage-release-runtime.sh out/ci-release-inputs
