@@ -1,0 +1,108 @@
+name: Build OneiOS 0.1.92 S25 balanced runtime
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/build-runtime-092-s25.yml
+      - patches/s25-family-thermal-0.1.92.patch
+      - patches/s25-verify-heartbeat-0.1.92.patch
+
+permissions:
+  contents: read
+
+jobs:
+  runtime:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: 0.1.92-s25balanced1
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_RELEASE_DEBUG: '0'
+      SETUP_QEMU: '0'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check out the complete upstream runtime
+        uses: actions/checkout@v4
+        with:
+          repository: akshaynexus/OneiOS
+          ref: v0.1.92
+          path: source
+          fetch-depth: 1
+      - name: Apply S25 family thermal tuning
+        run: |
+          set -euo pipefail
+          sed -i 's/\r$//' patches/s25-family-thermal-0.1.92.patch
+          git -C source apply --check ../patches/s25-family-thermal-0.1.92.patch
+          git -C source apply ../patches/s25-family-thermal-0.1.92.patch
+          git -C source apply --check ../patches/s25-verify-heartbeat-0.1.92.patch
+          git -C source apply ../patches/s25-verify-heartbeat-0.1.92.patch
+          git -C source diff --check
+          git -C source -c user.name='S25 build' -c user.email='s25-build@users.noreply.github.com' \
+            commit -am 'Apply S25 thermal and image verification fixes on OneiOS 0.1.92'
+          echo "SOURCE_COMMIT=$(git -C source rev-parse HEAD)" >> "$GITHUB_ENV"
+      - name: Set up Android and Rust build tools
+        working-directory: source
+        run: .github/scripts/setup-build.sh
+      - name: Fetch pinned GPU and prelink references
+        working-directory: source
+        run: |
+          set -euo pipefail
+          scripts/setup/get-references.sh virglrenderer XnuPrelink
+          test -f external/virglrenderer/src/drm/drm2kgsl/drm2kgsl_renderer.c
+          test -d external/XnuPrelink/fixtures
+      - name: Check S25 profile regression
+        working-directory: source
+        run: |
+          cargo test --locked --manifest-path runtime/Cargo.toml -p onebridges --lib hw::test_hw_backend::host_device
+          cargo test --locked --manifest-path runtime/Cargo.toml -p onebridges --lib thermal::tests::rules
+          cargo test --locked --manifest-path runtime/Cargo.toml -p xnuhost --lib session::bridges::tests::thermal_ceiling_uclamp_helpers
+      - name: Reuse the official 0.1.92 native GPU and iKernel stack
+        working-directory: source
+        run: |
+          set -euo pipefail
+          mkdir -p out/official-092/download out/official-092/unpacked
+          gh release download v0.1.92 --repo akshaynexus/OneiOS \
+            --pattern 'oneios-runtime-0.1.92-arm64.tar.zst*' --dir out/official-092/download
+          (cd out/official-092/download && sha256sum -c oneios-runtime-0.1.92-arm64.tar.zst.sha256)
+          tar --zstd -xf out/official-092/download/oneios-runtime-0.1.92-arm64.tar.zst \
+            -C out/official-092/unpacked
+          test -s out/official-092/unpacked/bin/ikernel
+          test -s out/official-092/unpacked/bin/ikernel-gpuhost
+          test -s out/official-092/unpacked/lib/libvulkan_freedreno.so
+      - name: Stage upstream's pinned kernels and guest plug-ins
+        working-directory: source
+        run: .github/scripts/stage-release-runtime.sh out/ci-release-inputs
+      - name: Package complete runtime
+        working-directory: source
+        run: |
+          export IKERNEL_DIR="$PWD/out/official-092/unpacked"
+          tools/oneios-tool/target/release/oneios-tool build package --with-ikernel "$VERSION"
+      - name: Verify package and GPU support
+        working-directory: source
+        run: |
+          set -euo pipefail
+          pkg="out/release/oneios-runtime-$VERSION-arm64.tar.zst"
+          (cd out/release && sha256sum -c "oneios-runtime-$VERSION-arm64.tar.zst.sha256")
+          .github/scripts/check-release-runtime.sh "$pkg" "$VERSION" "$SOURCE_COMMIT"
+          d=$(mktemp -d)
+          tar --zstd -xf "$pkg" -C "$d" bin/xnuhost bin/gpuctl bin/ikernel bin/ikernel-gpuhost lib/libvulkan_freedreno.so
+          test -s "$d/bin/ikernel"
+          test -s "$d/bin/ikernel-gpuhost"
+          test -s "$d/lib/libvulkan_freedreno.so"
+          for b in bin/xnuhost bin/gpuctl; do
+            if strings "$d/$b" | grep -q 'this build has no drm2kgsl'; then
+              echo "$b has no drm2kgsl" >&2
+              exit 1
+            fi
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: oneios-runtime-${{ env.VERSION }}
+          path: |
+            source/out/release/oneios-runtime-${{ env.VERSION }}-arm64.tar.zst
+            source/out/release/oneios-runtime-${{ env.VERSION }}-arm64.tar.zst.sha256
+            source/out/release/oneios-runtime-${{ env.VERSION }}.runtime.json
+          if-no-files-found: error
+          retention-days: 14
