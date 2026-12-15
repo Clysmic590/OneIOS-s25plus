@@ -64,6 +64,9 @@ jobs:
             --tests 'com.fahadali.oneos.core.root.OneiosScriptTest.statusLinesParse' \
             --tests 'com.fahadali.oneos.core.root.OneiosScriptTest.theSwitchRefusesOtherPhones' \
             --tests 'com.fahadali.oneos.core.root.OneiosScriptTest.theSwitchRefusesBeforeItChangesAnything' \
+            --tests 'com.fahadali.oneos.core.root.OneiosScriptTest.coldS25PlusReleasesOnlySevereCpuLimitAndRestoresIt' \
+            --tests 'com.fahadali.oneos.core.root.OneiosScriptTest.s25PlusKeepsCpuLimitWhenWarmOrPowerSavingIsOn' \
+            --tests 'com.fahadali.oneos.core.root.OneiosScriptTest.coldS25PlusCpuLiftBacksOffOnHeatWithoutUndoingKernelThrottling' \
             --tests 'com.fahadali.oneos.core.root.OneiosScriptTest.theBootScreenFilesAreStagedWhereTheGuestCannotWrite' 2>&1 | tee ../access-tests.log
       - name: Show access test failure in summary
         if: failure()

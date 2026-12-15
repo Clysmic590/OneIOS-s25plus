@@ -529,6 +529,42 @@ clocks_tops() {
     k="$T/sys/class/kgsl/kgsl-3d0"
     [ ! -e "$k/thermal_pwrlevel" ] || echo "clocks: KGSL thermal_pwrlevel $(cat "$k/thermal_pwrlevel" 2>/dev/null), max_gpuclk $(cat "$k/max_gpuclk" 2>/dev/null)"
 }
+clocks_cool_backoff() {
+    # The cold S25+ lift is temporary. Samsung's saved ceiling is a useful
+    # second guard once the case or cell warms, before the runtime's heavier
+    # thermal steps. Never change a cap which the kernel has already lowered.
+    [ -f "$CTL/base/cool-cpu-boost" ] && [ -e "$CTL/clocks.set" ] || return 0
+    [ "$(cat "$CTL/state" 2>/dev/null)" = running ] && [ ! -e "$CTL/stop-loop.off" ] || return 0
+    skin=$(cat "$T/sys/class/power_supply/battery/lrp" 2>/dev/null)
+    cell=$(cat "$T/sys/class/power_supply/battery/temp" 2>/dev/null)
+    hot=0
+    for reading in "$skin" "$cell"; do
+        case "$reading" in ''|*[!0-9]*) ;; *) [ "$reading" -lt 420 ] || hot=1 ;; esac
+    done
+    [ "$hot" = 1 ] || return 0
+    rm -f "$CTL/base/cool-cpu-boost"
+    echo "thermal CPU backoff: case ${skin:-?}, battery ${cell:-?} (tenths C); restoring the saved S25+ CPU ceiling" >> "$STAGE/switch.log"
+    awk '{ l[NR] = $0 } END { for (i = NR; i > 0; i--) print l[i] }' "$CTL/base/clocks" 2>/dev/null | while read -r node old new; do
+        case "$node" in
+            /sys/devices/system/cpu/cpufreq/policy*/scaling_max_freq|/sys/devices/system/cpu/cpufreq_limit/cpufreq_max_limit) ;;
+            *) continue ;;
+        esac
+        case "$node" in *..*) continue ;; esac
+        case "$old" in ''|*[!0-9]*) continue ;; esac
+        now=$(cat "$T$node" 2>/dev/null)
+        case "$now" in
+            -1) case "$node" in */cpufreq_max_limit) ;; *) continue ;; esac ;;
+            ''|*[!0-9]*) continue ;;
+            *) [ "$now" -gt "$old" ] || continue ;;
+        esac
+        [ "$(cat "$CTL/state" 2>/dev/null)" = running ] && [ ! -e "$CTL/stop-loop.off" ] || break
+        if echo "$old" > "$T$node" 2>/dev/null; then
+            echo "thermal CPU backoff: $node $now -> $old" >> "$STAGE/switch.log"
+        else
+            echo "thermal CPU backoff: $node $now -> $old not written" >> "$STAGE/switch.log"
+        fi
+    done
+}
 
 # --- USB AND ADB DURING A SESSION ---------------------------------------------
 # (docs/oneios.md, "USB and adb during a session"; OneiOS's oneos/interface.md.)
@@ -578,11 +614,15 @@ usb_save() {
 
 # --- INTERNAL MODES --------------------------------------------------------
 case "$MODE" in
-    --clocks-save|--clocks-tops)
-        # The tests' way in (OneiosScriptTest, against a fake sysfs): the same two steps the session takes.
+    --clocks-save|--clocks-tops|--clocks-cool-backoff)
+        # The tests' way in (OneiosScriptTest, against a fake sysfs): the same clock steps the session takes.
         [ -n "$T" ] || { echo "$MODE: for the tests only"; exit 2; }
         mkdir -p "$CTL/base"
-        if [ "$MODE" = --clocks-save ]; then clocks_save; else clocks_tops; fi
+        case "$MODE" in
+            --clocks-save) clocks_save ;;
+            --clocks-tops) clocks_tops ;;
+            --clocks-cool-backoff) clocks_cool_backoff ;;
+        esac
         exit 0 ;;
     --usb-save)
         # The tests' way in (against a fake phone): the step the session takes at its baseline.
@@ -797,10 +837,16 @@ case "$MODE" in
         # next to the guest. oneios_return.sh ends this loop before it starts
         # One UI ($CTL/stop-loop.off, then the pid).
         [ -z "$T" ] || exit 3
+        polls=0
         while [ ! -e "$CTL/stop-loop.off" ]; do
             [ "$(getprop init.svc.zygote)" = running ] && setprop ctl.stop zygote
             [ "$(getprop init.svc.zygote_secondary)" = running ] && setprop ctl.stop zygote_secondary
             [ "$(getprop init.svc.bootanim)" = running ] && setprop ctl.stop bootanim
+            polls=$((polls + 1))
+            if [ "$polls" -ge 25 ]; then
+                polls=0
+                clocks_cool_backoff
+            fi
             sleep 0.2
         done
         exit 0

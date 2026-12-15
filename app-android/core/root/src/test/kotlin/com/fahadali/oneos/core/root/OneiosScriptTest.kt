@@ -1212,6 +1212,49 @@ class OneiosScriptTest {
         assertFalse(File(f.control, "base/cool-cpu-boost").exists())
     }
 
+    @Test
+    fun coldS25PlusCpuLiftBacksOffOnHeatWithoutUndoingKernelThrottling() = each { f ->
+        f.phone()
+        f.file("props").appendText("ro.product.model=SM-S936B\n")
+        f.file("bin/settings").also {
+            it.writeText("#!/bin/sh\necho 0\n")
+            assertTrue(it.setExecutable(true))
+        }
+        fun node(path: String, value: String) = f.file(path).also { it.parentFile.mkdirs(); it.writeText("$value\n") }
+        fun value(path: String) = f.file(path).readText().trim()
+        val cpu = "sys/devices/system/cpu/cpufreq"
+        val limit = "sys/devices/system/cpu/cpufreq_limit/cpufreq_max_limit"
+        val skin = node("sys/class/power_supply/battery/lrp", "314")
+        node("sys/class/power_supply/battery/temp", "305")
+        node(limit, "1958400")
+        node("sys/devices/system/cpu/cpufreq_limit/cpufreq_min_limit", "-1")
+        for ((policy, min, max, old) in listOf(
+            listOf("0", "384000", "3532800", "1996800"),
+            listOf("6", "1017600", "4473600", "1958400"),
+        )) {
+            node("$cpu/policy$policy/cpuinfo_min_freq", min)
+            node("$cpu/policy$policy/cpuinfo_max_freq", max)
+            node("$cpu/policy$policy/scaling_min_freq", min)
+            node("$cpu/policy$policy/scaling_max_freq", old)
+        }
+        assertEquals(0, f.run("oneios_switch.sh", "--clocks-save").exit)
+        assertEquals(0, f.run("oneios_switch.sh", "--clocks-tops").exit)
+        File(f.control, "state").writeText("running\n")
+        skin.writeText("419\n")
+        assertEquals(0, f.run("oneios_switch.sh", "--clocks-cool-backoff").exit)
+        assertEquals("-1", value(limit))
+        assertTrue(File(f.control, "base/cool-cpu-boost").isFile)
+        // The kernel has already lowered this policy; the guard must not raise it.
+        node("$cpu/policy0/scaling_max_freq", "1900000")
+        skin.writeText("420\n")
+        assertEquals(0, f.run("oneios_switch.sh", "--clocks-cool-backoff").exit)
+        assertEquals("1958400", value(limit))
+        assertEquals("1900000", value("$cpu/policy0/scaling_max_freq"))
+        assertEquals("1958400", value("$cpu/policy6/scaling_max_freq"))
+        assertFalse(File(f.control, "base/cool-cpu-boost").exists())
+        assertTrue(f.file("data/local/tmp/oneios/switch.log").readText().contains("thermal CPU backoff"))
+    }
+
     /** Without the switch's mark (it never wrote the session's clocks) the return writes no clock node. */
     @Test
     fun aReturnWithoutTheClockMarkWritesNoClock() = each { f ->
