@@ -436,6 +436,26 @@ clock_top() { # <list of numbers>: the largest
 clocks_save() {
     out="$CTL/base/clocks"
     true > "$out"
+    # S25+: a stale Samsung SSRM vote can leave a cold session at ~2 GHz.
+    # Only lift that severe vote when One UI says power saving is off and its
+    # case and battery sensors are below 39 C. Missing readings fail closed. The kernel's
+    # thermal cooling devices are never touched, and clocks_tops limits the
+    # lift to 60% of each policy's hardware maximum.
+    rm -f "$CTL/base/cool-cpu-boost"
+    case "$(getprop ro.product.model)" in
+        SM-S936*)
+            skin=$(cat "$T/sys/class/power_supply/battery/lrp" 2>/dev/null)
+            cell=$(cat "$T/sys/class/power_supply/battery/temp" 2>/dev/null)
+            low_power=$(settings get global low_power 2>/dev/null)
+            case "$skin" in
+                ''|*[!0-9]*) ;;
+                *) case "$cell" in
+                    ''|*[!0-9]*) ;;
+                    *) [ "$skin" -lt 390 ] && [ "$cell" -lt 390 ] && [ "$low_power" = 0 ] && : > "$CTL/base/cool-cpu-boost" ;;
+                esac ;;
+            esac
+            ;;
+    esac
     # Samsung's cpufreq_limit (drivers/cpufreq/cpufreq_limit.c of the SM8650 kernel): SSRM's one value for every
     # cluster, held as a freq QoS request of its own above scaling_max_freq and scaling_min_freq (so a write there
     # does not lift it: the phone, 2026-11-12, 2035200 kept); -1 releases it. First in the file: released first,
@@ -460,7 +480,7 @@ clocks_save() {
     case "$v" in ''|*[!0-9]*) ;; *) [ -z "$top" ] || echo "/sys/class/kgsl/kgsl-3d0/max_gpuclk $v $top" >> "$out" ;; esac
     pl=""
     [ ! -e "$k/thermal_pwrlevel" ] || pl="; KGSL thermal_pwrlevel $(cat "$k/thermal_pwrlevel" 2>/dev/null)"
-    echo "Clocks of One UI: $(awk '{ printf "%s %s, ", $1, $2 }' "$out" | sed 's/, $//')$pl"
+    echo "Clocks of One UI: $(awk '{ printf "%s %s, ", $1, $2 }' "$out" | sed 's/, $//')$pl; cold S25+ CPU lift $([ -f "$CTL/base/cool-cpu-boost" ] && echo eligible || echo off)"
 }
 clocks_tops() {
     # The mark first: from here the return writes One UI's values back.
@@ -469,13 +489,34 @@ clocks_tops() {
         SM-S921*|SM-S926*|SM-S931*|SM-S936*|SM-S938*) preserve_max=1 ;;
         *) preserve_max=0 ;;
     esac
+    cool_boost=0
+    [ -f "$CTL/base/cool-cpu-boost" ] && cool_boost=1
+    fastest=$(cat "$T"/sys/devices/system/cpu/cpufreq/policy*/cpuinfo_max_freq 2>/dev/null | clock_top)
     while read -r node old new; do
         case "$node" in /sys/devices/system/cpu/cpufreq/policy*/scaling_m??_freq|/sys/kernel/gpu/gpu_max_clock|/sys/class/kgsl/kgsl-3d0/max_gpuclk) ;;
             /sys/devices/system/cpu/cpufreq_limit/cpufreq_max_limit|/sys/devices/system/cpu/cpufreq_limit/cpufreq_min_limit) ;; *) continue ;; esac
         case "${old#-}${new#-}" in ''|*[!0-9]*) continue ;; esac
-        # Keep any ceiling Samsung set before the switch. Clear transient clock floors.
+        # Keep Samsung's ceiling except for a severe cold-start S25+ CPU cap;
+        # clear transient clock floors in either case.
         case "$preserve_max:$node" in
-            1:*/scaling_max_freq|1:*/cpufreq_max_limit|1:*/gpu_max_clock|1:*/max_gpuclk) continue ;;
+            1:*/scaling_max_freq|1:*/cpufreq_max_limit)
+                [ "$cool_boost" = 1 ] || continue
+                case "$node" in
+                    */cpufreq_max_limit)
+                        # A normal One UI ceiling stays. Release only a severe
+                        # vote below 60% of the fastest hardware policy.
+                        case "$fastest" in ''|*[!0-9]*) continue ;; esac
+                        [ "$old" -gt 0 ] && [ "$old" -lt $((fastest * 60 / 100)) ] || continue
+                        ;;
+                    */scaling_max_freq)
+                        hw=$(cat "$T${node%/scaling_max_freq}/cpuinfo_max_freq" 2>/dev/null)
+                        case "$hw" in ''|*[!0-9]*) continue ;; esac
+                        floor=$((hw * 60 / 100))
+                        [ "$old" -lt "$floor" ] || continue
+                        new=$floor
+                        ;;
+                esac ;;
+            1:*/gpu_max_clock|1:*/max_gpuclk) continue ;;
         esac
         if echo "$new" > "$T$node" 2>/dev/null; then
             echo "clocks: $node $old -> $new (reads $(cat "$T$node" 2>/dev/null))"

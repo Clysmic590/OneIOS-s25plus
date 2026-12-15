@@ -1153,6 +1153,65 @@ class OneiosScriptTest {
         assertFalse(File(f.control, "clocks.set").exists())
     }
 
+    @Test
+    fun coldS25PlusReleasesOnlySevereCpuLimitAndRestoresIt() = each { f ->
+        f.phone()
+        f.file("props").appendText("ro.product.model=SM-S936B\n")
+        f.file("bin/settings").also {
+            it.writeText("#!/bin/sh\necho 0\n")
+            assertTrue(it.setExecutable(true))
+        }
+        fun node(path: String, value: String) = f.file(path).also { it.parentFile.mkdirs(); it.writeText("$value\n") }
+        fun value(path: String) = f.file(path).readText().trim()
+        val cpu = "sys/devices/system/cpu/cpufreq"
+        val limit = "sys/devices/system/cpu/cpufreq_limit/cpufreq_max_limit"
+        node("sys/class/power_supply/battery/lrp", "314")
+        node("sys/class/power_supply/battery/temp", "305")
+        node(limit, "1958400")
+        node("sys/devices/system/cpu/cpufreq_limit/cpufreq_min_limit", "-1")
+        for ((policy, min, max, old) in listOf(
+            listOf("0", "384000", "3532800", "1996800"),
+            listOf("6", "1017600", "4473600", "1958400"),
+        )) {
+            node("$cpu/policy$policy/cpuinfo_min_freq", min)
+            node("$cpu/policy$policy/cpuinfo_max_freq", max)
+            node("$cpu/policy$policy/scaling_min_freq", min)
+            node("$cpu/policy$policy/scaling_max_freq", old)
+        }
+        assertEquals(0, f.run("oneios_switch.sh", "--clocks-save").exit)
+        assertTrue(File(f.control, "base/cool-cpu-boost").isFile)
+        assertEquals(0, f.run("oneios_switch.sh", "--clocks-tops").exit)
+        assertEquals("-1", value(limit))
+        assertEquals("2119680", value("$cpu/policy0/scaling_max_freq"))
+        assertEquals("2684160", value("$cpu/policy6/scaling_max_freq"))
+        val restored = f.returns()
+        assertEquals(restored.text, 0, restored.exit)
+        assertEquals("1958400", value(limit))
+        assertEquals("1996800", value("$cpu/policy0/scaling_max_freq"))
+        assertEquals("1958400", value("$cpu/policy6/scaling_max_freq"))
+    }
+
+    @Test
+    fun s25PlusKeepsCpuLimitWhenWarmOrPowerSavingIsOn() = each { f ->
+        f.phone()
+        f.file("props").appendText("ro.product.model=SM-S936B\n")
+        val settings = f.file("bin/settings")
+        settings.writeText("#!/bin/sh\necho 0\n")
+        assertTrue(settings.setExecutable(true))
+        fun sensor(name: String, value: String) = f.file("sys/class/power_supply/battery/$name").also {
+            it.parentFile.mkdirs()
+            it.writeText("$value\n")
+        }
+        val skin = sensor("lrp", "420")
+        sensor("temp", "305")
+        assertEquals(0, f.run("oneios_switch.sh", "--clocks-save").exit)
+        assertFalse(File(f.control, "base/cool-cpu-boost").exists())
+        skin.writeText("314\n")
+        settings.writeText("#!/bin/sh\necho 1\n")
+        assertEquals(0, f.run("oneios_switch.sh", "--clocks-save").exit)
+        assertFalse(File(f.control, "base/cool-cpu-boost").exists())
+    }
+
     /** Without the switch's mark (it never wrote the session's clocks) the return writes no clock node. */
     @Test
     fun aReturnWithoutTheClockMarkWritesNoClock() = each { f ->
