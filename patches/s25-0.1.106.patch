@@ -1,3 +1,15 @@
+diff --git a/docs/switches.md b/docs/switches.md
+index 0afd2f52..05046417 100644
+--- a/docs/switches.md
++++ b/docs/switches.md
+@@ -94,6 +94,7 @@ change (the default value), and whether one has run the other value.
+ | `gunyah-force` | `0\|1` | `0` | opt-in override for experimental unlocked-kernel Gunyah testing ([gunyah.md](gunyah.md); `line: false`): `1` tries again after a Gunyah start that was refused or restarted the phone, and bypasses the host probe of `oneios-gunyah run` (may reset the phone; locked Samsung SM8650 firmware stays blocked); `0` respects the probe verdict | `t3/gunyah-switches-build-docs` | no (host-tested only, not booted) |
+ | `ikernel-features` | comma list of `[-]NAME` (`port-limit`, `fault-handlers`, `export-remap`, `queued-present`, `qos-policy`, `compass-motion`, `soft-pacga`, `home-cores`, `tsd-reads`, `frame-hint`) or empty | `""` (all on) | iKernel iDroid feature rollback switches ([booter.md](booter.md#idroid-features); `line: false`): `-name` turns a feature off and `name` turns it back on (last word wins). Shown in OneOS -> Switches -> iKernel | PR #422 + switches catalog | no (host-tested only, not booted) |
+ | `ikernel-realtime` | `0\|1` | `1` | bounded realtime band (SCHED_FIFO 1..40, `RLIMIT_RTTIME` 200 ms, return guard above at FIFO 50) for threads iOS itself marks realtime in `--mode ikernel` (`line: false`). `0`: run every iKernel thread under normal CFS | `ikernel_host/realtime.rs` + switches catalog | no (host-tested only) |
++| `ikernel-aod` | `ios`, `clock`, `off` | `ios` | S25 family iKernel only. Changing to `clock` enables dim AOD with wallpaper and notifications hidden. `off` disables AOD. Applied once on next start. `ios` leaves current iOS preferences untouched. | V54 guest preparation | no (experimental) |
+ | `ikernel-hdr` | `0\|1` | `0` | opt-in negotiated BT.2020 PQ/HLG scanout on compatible DRM connectors in `--mode ikernel` ([hdr.md](hdr.md); `line: false`). `0`: SDR scanout | `ikernel_host` + switches catalog | no (host-tested only) |
+ | `identity-production-fuses` | `auto\|0\|1` (legacy `yes\|true\|on\|no\|false\|off` also accepted) | `auto` | guarded production-fused device-tree identity (`runtime/loader/src/machine.rs`, `runtime/xnuhost/src/session/board.rs`, `line: false`; [userland.md](userland.md) 4c, ported from `brunostjohn/ios-on-switch-lmao` `9f681c3358`): `auto` (default) advertises production fuses (`/chosen` `certificate-production-status`, `effective-production-status-ap`, `certificate-security-mode`, `effective-security-mode-ap`, `effective-security-mode-sep` = `1` plus 32-byte root `region-info` `LL/A` and `regulatory-model-number`) **only** when all four safety gates pass: (1) `sheng-gpu-addon=0` is not set, (2) `oneios-appleid-compat=0` is not set, (3) the kernel collection carries hosted 0124's `oneios-appleid-compat` injection support, and (4) the loaded NGPUADD2 boot addon carries a non-empty `addons/liboneios-activation.dylib`; otherwise `auto` stays dev-fused (`0`) so `mobileactivationd` hactivates natively without trapping `Setup.app` in `"Unable to Activate"` (issue #109). `0` always stays dev-fused. `1` forces production fuses even without an active shim (logging `identity: WARNING: identity-production-fuses=1 forced without active liboneios-activation.dylib (...)`). Proof (`xnuhost.log`): `identity: production-fuses=<auto\|0\|1> -> <0\|1> (<reason>)` | `port/switch-appleid-activation`, `feat/compat-addon-activation-guard` | `=1` without `liboneios-activation.dylib` caused `Setup.app` "Unable to Activate" on S25U (`v0.1.63`, issue #109); `auto` 4-point guard host-tested (not yet phone-booted) |
+ | `boot-args-add=oneios-motion=0` | `0..15` (bits) | the kernel's `0`; xnuhost adds 7 (15 with a magnetometer) with `sensors=auto` or `ssc` when the hub has an accelerometer **and the kernel collection has no `com.apple.driver.AppleSPU`** (fix/motion-spu-clash; v0.1.30 added nothing) | bit 0 accelerometer, 1 gyroscope, 2 device orientation, 3 compass: UniXNU-droidvm's `AppleSPUHIDDevice`s (locationd, CoreMotion, backboardd's rotation) published when xnuhost gives a motion device; 0: nothing published, as before (the kernel's default; a command line's value is kept). Kernel, the HID archive (`kernel/patches/oneios-hosted/hid`). v0.1.29 panicked at kernel start with it (S24 Ultra, 2026-11-25 05:05, 24B156): "OSMetaClass: Kext com.apple.driver.AppleSPU class AppleSPUHIDDevice is a duplicate". IOKit loads the kext of every personality that matches, whatever its score, and AppleSPU's `AppleSPUGestureDriver` matched the motion devices. Fixed at the cause: `prelink roots` leaves AppleSPU and the four kexts that link it out of both collections (`kernel/prelink/README.md`, "Which kexts"); a collection prelinked before still has it, and then xnuhost gives no motion device (`sensors: motion: not given to the guest: ... has com.apple.driver.AppleSPU`) and the kernel registers no motion class (`oneios-hid: motion: com.apple.driver.AppleSPU is in this kernel collection ...`) | fix/motion-spu-clash | no (not booted; v0.1.29's panic is fixed in the code) |
 diff --git a/runtime/bridges/hw/host_device.rs b/runtime/bridges/hw/host_device.rs
 index f440ad8c..42481842 100644
 --- a/runtime/bridges/hw/host_device.rs
@@ -403,6 +415,56 @@ index 6c0ade62..178de4f4 100755
  # Not a condition of the session: without it the session runs as a hosted one does (the kernel's trips, xnuhost's
  # thermal step); the return writes One UI's clocks back either way.
  if [ "$SMODE" = takeover ]; then
+diff --git a/runtime/switches/src/lib.rs b/runtime/switches/src/lib.rs
+index e78ac88c..e5dd9649 100644
+--- a/runtime/switches/src/lib.rs
++++ b/runtime/switches/src/lib.rs
+@@ -142,6 +142,13 @@ const MIB: u64 = 1 << 20;
+ pub const TAKEOVER_STOPPABLE: [&str; 8] =
+     ["cameraserver", "mediaextractor", "mediametrics", "media.tuner", "perfmond", "wificond", "netd", "media"];
+ 
++/// Optional iKernel lock display preset. The phone tool applies a change before takeover.
++pub const AOD_PRESETS: &[&str] = &["ios", "clock", "off"];
++
++pub fn aod_preset(value: &str) -> Option<&'static str> {
++    AOD_PRESETS.iter().copied().find(|&v| v == value)
++}
++
+ /// Valid tokens for `ikernel-features=LIST` (`name` enables, `-name` disables; last word wins).
+ pub const IKERNEL_FEATURES: &[&str] = &[
+     "port-limit",
+@@ -635,6 +642,19 @@ pub const SWITCHES: &[Switch] = &[
+              above at FIFO 50). 0: run every iKernel thread under normal CFS.",
+         )
+     },
++    Switch {
++        phone: Phone::NotBooted,
++        part: "ikernel",
++        line: false,
++        ..text(
++            conf("ikernel-aod", Kind::Choice(AOD_PRESETS), "ios", None),
++            "iKernel",
++            "Always On Display",
++            "Galaxy S25 series only. Choose clock to enable the dim lock screen without wallpaper or notifications, \
++             or off to disable it. The change applies once on the next iKernel start. ios keeps your current iOS settings. \
++             This does not add a passcode.",
++        )
++    },
+     Switch {
+         phone: Phone::NotBooted,
+         part: "ikernel",
+diff --git a/runtime/xnuhost/src/config.rs b/runtime/xnuhost/src/config.rs
+index 4f23734f..6259c5b1 100644
+--- a/runtime/xnuhost/src/config.rs
++++ b/runtime/xnuhost/src/config.rs
+@@ -4059,6 +4059,7 @@ impl Config {
+             "ikernel-features" => self.ikernel.features.clone(),
+             "ikernel-realtime" => on(self.ikernel.realtime),
+             "ikernel-hdr" => on(self.ikernel.hdr),
++            "ikernel-aod" => self.ikernel.aod.to_owned(),
+             "identity-production-fuses" => self.identity_production_fuses.as_str().to_string(),
+             _ => return None,
+         })
 diff --git a/runtime/xnuhost/src/ikernel_host/bridge.rs b/runtime/xnuhost/src/ikernel_host/bridge.rs
 index 225f4ac0..94652dd6 100644
 --- a/runtime/xnuhost/src/ikernel_host/bridge.rs
@@ -761,6 +823,73 @@ index d1e89aac..0578ddb7 100644
          );
  
          // Cool: full peak floor idx 0 (1000 MHz).
+diff --git a/runtime/xnuhost/src/ikernel_host/options.rs b/runtime/xnuhost/src/ikernel_host/options.rs
+index b59e599c..59cc1664 100644
+--- a/runtime/xnuhost/src/ikernel_host/options.rs
++++ b/runtime/xnuhost/src/ikernel_host/options.rs
+@@ -70,6 +70,8 @@ pub struct Settings {
+     pub swap_pacing: bool,
+     /// ikernel-home-grid=1|0 (1): consumed by V54 guest preparation before takeover.
+     pub home_grid: bool,
++    /// Lock display preset applied by the phone tool to the stopped guest.
++    pub aod: &'static str,
+     /// ikernel-refresh-source=kms|legacy (kms): refresh cadence source in `ikernel-gpuhost` (`legacy` sets `IKERNEL_REFRESH_LEGACY=1`)
+     pub refresh_source: RefreshSource,
+     /// ikernel-gpu-deadline-submit=1|0 (1): deadline-paced GPU submission in `ikernel-gpuhost` (`0` sets `IKERNEL_GPU_DEADLINE_SUBMIT=0`)
+@@ -104,6 +106,7 @@ const KEYS: &[&str] = &[
+     "ikernel-features",
+     "ikernel-swap-pacing",
+     "ikernel-home-grid",
++    "ikernel-aod",
+     "ikernel-refresh-source",
+     "ikernel-gpu-deadline-submit",
+     "ikernel-scanout-ubwc",
+@@ -133,6 +136,7 @@ impl Default for Settings {
+             features: String::new(),
+             swap_pacing: true,
+             home_grid: true,
++            aod: "ios",
+             refresh_source: RefreshSource::Kms,
+             gpu_deadline_submit: true,
+             scanout_ubwc: true,
+@@ -215,6 +219,7 @@ impl Settings {
+             }
+             "ikernel-swap-pacing" => self.swap_pacing = parse_bool(value)?,
+             "ikernel-home-grid" => self.home_grid = parse_bool(value)?,
++            "ikernel-aod" => self.aod = oneios_switches::aod_preset(value).ok_or(KeyError::Bad)?,
+             "ikernel-refresh-source" => {
+                 self.refresh_source = match value {
+                     "kms" => RefreshSource::Kms,
+@@ -267,6 +272,7 @@ impl Settings {
+                 "ikernel-features" => self.features.clone_from(&lower.features),
+                 "ikernel-swap-pacing" => self.swap_pacing = lower.swap_pacing,
+                 "ikernel-home-grid" => self.home_grid = lower.home_grid,
++                "ikernel-aod" => self.aod = lower.aod,
+                 "ikernel-refresh-source" => self.refresh_source = lower.refresh_source,
+                 "ikernel-gpu-deadline-submit" => self.gpu_deadline_submit = lower.gpu_deadline_submit,
+                 "ikernel-hdr" => self.hdr = lower.hdr,
+@@ -648,6 +654,21 @@ mod tests {
+         );
+     }
+ 
++    #[test]
++    fn s25_aod_switch_precedence() {
++        let mut s = Settings::default();
++        assert_eq!(s.aod, "ios");
++        assert_eq!(s.set("ikernel-aod", "on"), Err(KeyError::Bad));
++        assert_eq!(s, Settings::default());
++        let mut lower = Settings::default();
++        lower.set("ikernel-aod", "clock").unwrap();
++        s.merge_under(&lower);
++        assert_eq!(s.aod, "clock");
++        s.set("ikernel-aod", "off").unwrap();
++        s.merge_under(&lower);
++        assert_eq!(s.aod, "off");
++    }
++
+     #[test]
+     fn rollback_120fps_switches_validation_and_merge() {
+         let mut s = Settings::default();
 diff --git a/runtime/xnuhost/src/ikernel_host/run.rs b/runtime/xnuhost/src/ikernel_host/run.rs
 index 7faa3676..880e6a09 100644
 --- a/runtime/xnuhost/src/ikernel_host/run.rs
@@ -1122,19 +1251,32 @@ index ae75224b..db242197 100644
          assert_eq!(clamp_for_own_uclamp(0, 1024), 0);
          assert_eq!(clamp_for_own_uclamp(897, 1024), 897);
 diff --git a/tools/oneios-tool/crates/oneios-fwprep/src/data.rs b/tools/oneios-tool/crates/oneios-fwprep/src/data.rs
-index 9773a247..a09ba5f4 100644
+index 9773a247..7e1ed03c 100644
 --- a/tools/oneios-tool/crates/oneios-fwprep/src/data.rs
 +++ b/tools/oneios-tool/crates/oneios-fwprep/src/data.rs
-@@ -422,10 +422,50 @@ pub fn clear_dont_lock_ever(v: &Path) -> Result<()> {
+@@ -422,10 +422,90 @@ pub fn clear_dont_lock_ever(v: &Path) -> Result<()> {
      write_file_atomic_with_xattrs(&path, &data, if mode == 0 { 0o644 } else { mode }, &xattrs)
  }
  
-+/// Change only the board's never-sleep options, leaving other user settings
-+/// and the existing binary/XML format alone. None means no write is needed.
-+pub fn phone_lock_prefs(raw: &[u8], managed: bool) -> Result<Option<Vec<u8>>> {
++/// Remove never-sleep defaults. Apply the requested AOD change only to mobile
++/// preferences, preserving managed policy, other keys and the original format.
++pub fn phone_lock_prefs(raw: &[u8], managed: bool, clock: Option<bool>) -> Result<Option<Vec<u8>>> {
 +    let mut map = unmarshal(raw)?.into_dictionary().ok_or_else(|| errorf!("SpringBoard preferences: not a dictionary"))?;
 +    let mut changed = map.remove("SBDontLockEver").is_some();
 +    if !managed {
++        if let Some(enabled) = clock {
++            for (key, value) in [
++                ("SBEnableAlwaysOn", enabled),
++                ("SBShowWallpaperInAlwaysOn", false),
++                ("SBShowNotificationsInAlwaysOn", false),
++            ] {
++                // Turning AOD off leaves its appearance settings alone.
++                if (enabled || key == "SBEnableAlwaysOn") && map.get(key) != Some(&b(value)) {
++                    map.insert(key.to_owned(), b(value));
++                    changed = true;
++                }
++            }
++        }
 +        for key in ["SBDisableAutoDim", "SBDontDimOrLockOnAC", "SBDisableIdleSleep"] {
 +            if map.get(key).and_then(Value::as_boolean) == Some(true) {
 +                map.remove(key);
@@ -1154,19 +1296,46 @@ index 9773a247..a09ba5f4 100644
 +}
 +
 +#[test]
++fn s25_aod_presets_preserve_policy_and_format() {
++    let prefs = dict([
++        ("SBEnableAlwaysOn", b(false)),
++        ("SBShowWallpaperInAlwaysOn", b(true)),
++        ("SBShowNotificationsInAlwaysOn", b(true)),
++        ("SBMinimumLockscreenIdleTime", int(25)),
++    ]);
++    for raw in [marshal_binary(&prefs).unwrap(), marshal_xml(&prefs).unwrap()] {
++        assert!(phone_lock_prefs(&raw, true, Some(true)).unwrap().is_none());
++        assert!(phone_lock_prefs(&raw, false, None).unwrap().is_none());
++        assert!(phone_lock_prefs(&raw, false, Some(false)).unwrap().is_none());
++        let next = phone_lock_prefs(&raw, false, Some(true)).unwrap().unwrap();
++        assert_eq!(next.starts_with(b"bplist"), raw.starts_with(b"bplist"));
++        let doc = unmarshal(&next).unwrap().into_dictionary().unwrap();
++        assert_eq!(doc.get("SBEnableAlwaysOn"), Some(&b(true)));
++        assert_eq!(doc.get("SBShowWallpaperInAlwaysOn"), Some(&b(false)));
++        assert_eq!(doc.get("SBShowNotificationsInAlwaysOn"), Some(&b(false)));
++        assert_eq!(doc.get("SBMinimumLockscreenIdleTime"), Some(&int(25)));
++        assert!(phone_lock_prefs(&next, false, Some(true)).unwrap().is_none());
++        let off = phone_lock_prefs(&next, false, Some(false)).unwrap().unwrap();
++        let doc = unmarshal(&off).unwrap().into_dictionary().unwrap();
++        assert_eq!(doc.get("SBEnableAlwaysOn"), Some(&b(false)));
++        assert_eq!(doc.get("SBShowNotificationsInAlwaysOn"), Some(&b(false)));
++    }
++}
++
++#[test]
 +fn s25_lock_migration_preserves_user_prefs() {
 +    let original = dict([("SBDisableIdleSleep", b(true)), ("SBDontLockEver", b(true)),
 +        ("SBMinimumLockscreenIdleTime", int(30)), ("SBEnableAlwaysOn", b(true))]);
 +    for raw in [marshal_binary(&original).unwrap(), marshal_xml(&original).unwrap()] {
-+        let out = phone_lock_prefs(&raw, false).unwrap().unwrap();
++        let out = phone_lock_prefs(&raw, false, None).unwrap().unwrap();
 +        assert_eq!(out.starts_with(b"bplist"), raw.starts_with(b"bplist"));
 +        let doc = unmarshal(&out).unwrap().into_dictionary().unwrap();
 +        assert!(!doc.contains_key("SBDisableIdleSleep") && !doc.contains_key("SBDontLockEver"));
 +        assert_eq!(doc.get("SBEnableAlwaysOn"), Some(&b(true)));
 +        assert_eq!(doc.get("SBMinimumLockscreenIdleTime"), Some(&int(30)));
-+        assert!(phone_lock_prefs(&out, false).unwrap().is_none());
++        assert!(phone_lock_prefs(&out, false, None).unwrap().is_none());
 +    }
-+    assert!(phone_lock_prefs(b"bad plist", false).is_err());
++    assert!(phone_lock_prefs(b"bad plist", false, None).is_err());
 +}
 +
  /// Ported hosted OneiOS `userland/config/prefs.toml` preferences for iPhone18,2 (24B156):
@@ -1177,7 +1346,7 @@ index 9773a247..a09ba5f4 100644
  /// lock/wake works, and keeps the display from auto-dimming/idle-sleeping unattended.
  pub fn apply_hosted_ios_prefs(v: &Path) -> Result<()> {
      apply_hosted_ios_prefs_inner(v, true)
-@@ -476,10 +516,10 @@ fn apply_hosted_ios_prefs_inner(v: &Path, clear_lock: bool) -> Result<()> {
+@@ -476,10 +556,10 @@ fn apply_hosted_ios_prefs_inner(v: &Path, clear_lock: bool) -> Result<()> {
              ("FBLaunchWatchdogExceptions", poster_exceptions.clone()),
              ("MCForceShowCloudConfigurationUI", b(false)),
              ("FBLaunchWatchdogScale", Value::Real(4.0)),
@@ -1192,7 +1361,7 @@ index 9773a247..a09ba5f4 100644
          ],
      )?;
      // Seed Always-On Display preferences only when absent so explicit user toggles in
-@@ -487,7 +527,7 @@ fn apply_hosted_ios_prefs_inner(v: &Path, clear_lock: bool) -> Result<()> {
+@@ -487,7 +567,7 @@ fn apply_hosted_ios_prefs_inner(v: &Path, clear_lock: bool) -> Result<()> {
      merge_plist_defaults(
          prefs.join("com.apple.springboard.plist"),
          &[
@@ -1201,7 +1370,7 @@ index 9773a247..a09ba5f4 100644
              ("SBShowWallpaperInAlwaysOn", b(true)),
              ("SBShowNotificationsInAlwaysOn", b(true)),
          ],
-@@ -1349,7 +1389,7 @@ mod tests {
+@@ -1349,7 +1429,7 @@ mod tests {
      }
  
      #[test]
@@ -1210,7 +1379,7 @@ index 9773a247..a09ba5f4 100644
          let dir = TempDir::new();
          let v = dir.path().join("private/var");
          let managed = v.join("Managed Preferences/mobile");
-@@ -1371,7 +1411,7 @@ mod tests {
+@@ -1371,7 +1451,7 @@ mod tests {
          let sb =
              unmarshal(&fs::read(v.join("mobile/Library/Preferences/com.apple.springboard.plist")).unwrap()).unwrap();
          let sbd = sb.as_dictionary().unwrap();
@@ -1257,7 +1426,7 @@ index ac419220..5daf647c 100644
          None => refused("mismatch", e.to_string()),
      })?;
 diff --git a/tools/oneios-tool/crates/oneios-phone/src/ikernel/prepare_v54/guest.rs b/tools/oneios-tool/crates/oneios-phone/src/ikernel/prepare_v54/guest.rs
-index cfcaceb8..ac71ca52 100644
+index cfcaceb8..13b1f912 100644
 --- a/tools/oneios-tool/crates/oneios-phone/src/ikernel/prepare_v54/guest.rs
 +++ b/tools/oneios-tool/crates/oneios-phone/src/ikernel/prepare_v54/guest.rs
 @@ -23,6 +23,9 @@ const LAUNCHD: &str = "System/Library/xpc/launchd.plist";
@@ -1270,28 +1439,44 @@ index cfcaceb8..ac71ca52 100644
  const CAM_ORIG: &str =
      "System/Library/PrivateFrameworks/CMCapture.framework/V54/AVCaptureSession.plist.idroid-original";
  const REGISTRY: &str = "System/Library/Caches/idroid/registry.bin";
-@@ -98,6 +101,8 @@ impl Payload {
+@@ -98,6 +101,12 @@ impl Payload {
          let sums = stage.join("runtime.sha256");
          regular(&sums)?;
          let mut stamp = oneios_common::sha256_file(sums)?.1;
 +        // Also invalidate a pre-migration stamp when the user turns cellular off.
 +        stamp.push_str(if sync_native_cellular(config)? { ":s25-v1-cell" } else { ":s25-v1-wifi" });
++        if is_s25(model) {
++            stamp.push_str(":aod-");
++            stamp.push_str(aod_preset(config)?);
++        }
          if !super::super::session_flag(config, "ikernel-home-grid", true)? {
              stamp.push_str(":stock-grid");
          }
-@@ -292,6 +297,26 @@ impl Payload {
+@@ -292,6 +301,41 @@ impl Payload {
          }
          camera::default_camera_encoding(&tmp).map_err(|e| anyhow::anyhow!("{e}"))?;
          let model = android_model()?;
 +        let s25 = is_s25(&model);
 +        if s25 {
++            let previous = root.join(STAMP);
++            let old_stamp = if optional(&previous)?.is_some() {
++                regular(&previous)?;
++                fs::read_to_string(previous)?
++            } else {
++                String::new()
++            };
++            let clock = aod_change(aod_preset(config)?, &old_stamp);
 +            for rel in [MOBILE_SB, MANAGED_SB] {
 +                let src = root.join(rel);
 +                if optional(&src)?.is_none() {
++                    ensure!(
++                        rel != MOBILE_SB || clock.is_none(),
++                        "No SpringBoard preferences yet. Set Always On Display to ios and start iKernel once."
++                    );
 +                    continue;
 +                }
 +                regular(&src)?;
-+                match oneios_fwprep::data::phone_lock_prefs(&fs::read(&src)?, rel == MANAGED_SB) {
++                match oneios_fwprep::data::phone_lock_prefs(&fs::read(&src)?, rel == MANAGED_SB, clock) {
 +                    Ok(Some(bytes)) => {
 +                        let dst = tmp.join(rel);
 +                        fs::create_dir_all(dst.parent().unwrap())?;
@@ -1299,6 +1484,9 @@ index cfcaceb8..ac71ca52 100644
 +                        updates.push((rel, 0o600));
 +                    }
 +                    Ok(None) => {}
++                    Err(e) if rel == MOBILE_SB && clock.is_some() => {
++                        anyhow::bail!("Cannot apply Always On Display. Set it to ios to keep existing preferences ({e})")
++                    }
 +                    Err(e) => eprintln!("iKernel: keeping unreadable SpringBoard preferences ({e})"),
 +                }
 +            }
@@ -1306,7 +1494,7 @@ index cfcaceb8..ac71ca52 100644
          if model.starts_with("SM-S948") {
              camera::disable_s26_smart_framing(&tmp).map_err(|e| anyhow::anyhow!("{e}"))?;
          }
-@@ -300,6 +325,7 @@ impl Payload {
+@@ -300,6 +344,7 @@ impl Payload {
          updates.push((REGISTRY, 0o644));
          // A busy or unavailable camera HAL must not block startup or
          // substitute another phone's lenses. Leave its saved profile alone.
@@ -1314,7 +1502,7 @@ index cfcaceb8..ac71ca52 100644
          match prepare_camera(stage, root, &tmp, config) {
              Ok(()) => {
                  if tmp.join(CAM_ORIG).is_file() {
-@@ -307,12 +333,18 @@ impl Payload {
+@@ -307,12 +352,18 @@ impl Payload {
                  }
                  updates.push((CAM, 0o644));
              }
@@ -1335,13 +1523,36 @@ index cfcaceb8..ac71ca52 100644
          updates.push((STAMP, 0o600));
  
          oneios_fwprep::data::restore_wallpapers(root)?;
-@@ -406,18 +438,65 @@ pub(super) fn android_model() -> Result<String> {
+@@ -406,18 +457,88 @@ pub(super) fn android_model() -> Result<String> {
      Ok(model.to_owned())
  }
  
 -fn prepare_camera(stage: &Path, root: &Path, tmp: &Path, config: &str) -> Result<()> {
 -    let product = android_model()?;
 -    let model = product.as_str();
++fn aod_preset(config: &str) -> Result<&'static str> {
++    let mut preset = "ios";
++    for line in config.lines() {
++        if let Some(value) = line.trim_ascii().strip_prefix("ikernel-aod=") {
++            preset = oneios_switches::aod_preset(value).context("ikernel-aod expects ios, clock or off")?;
++        }
++    }
++    Ok(preset)
++}
++
++// Only apply on a preset change. Firmware refreshes, camera retries and edits
++// to unrelated switches must not undo changes made in iOS Settings.
++fn aod_change(preset: &str, previous: &str) -> Option<bool> {
++    if previous.split(':').any(|part| part.strip_prefix("aod-") == Some(preset)) {
++        return None;
++    }
++    match preset {
++        "clock" => Some(true),
++        "off" => Some(false),
++        _ => None,
++    }
++}
++
 +fn is_s25(model: &str) -> bool {
 +    ["SM-S931", "SM-S936", "SM-S938"].iter().any(|m| model.starts_with(m))
 +}
@@ -1408,7 +1619,7 @@ index cfcaceb8..ac71ca52 100644
      if super::super::session_flag(config, "ikernel-camera-video-probe", false)? && model.starts_with("SM-S948") {
          let probe = Command::new("/system/bin/toybox")
              .args([
-@@ -528,7 +607,7 @@ fn publish_files(
+@@ -528,7 +649,7 @@ fn publish_files(
          let old = if optional(&dst)?.is_some() {
              regular(&dst)?;
              let bytes = fs::read(&src)?;
@@ -1417,3 +1628,31 @@ index cfcaceb8..ac71ca52 100644
              if fs::read(&dst)? == bytes && (preserve_mobile || fs::metadata(&dst)?.permissions().mode() & 0o777 == mode)
              {
                  continue;
+@@ -607,6 +728,27 @@ mod tests {
+         assert!(merge_video_probe_record(inventory, probe, "tele3").is_err());
+     }
+ 
++    #[test]
++    fn s25_aod_stamp_is_device_scoped_and_respects_ios_changes() {
++        let (stage, _guard) = super::super::tests::fixture();
++        legacy_kit(&stage);
++        let stamp = |model: &str, cfg: &str| Payload::load(&stage, cfg, model, "24B156").unwrap().stamp;
++        let clock = "# ikernel-aod=off\nikernel-aod=off\nikernel-aod=clock\r\n";
++        for model in ["SM-S931B", "SM-S936B", "SM-S938U"] {
++            let keep = stamp(model, "");
++            assert_eq!(keep, stamp(model, "ikernel-aod=ios"));
++            let on = stamp(model, clock);
++            assert_ne!(on, keep);
++            assert_eq!(aod_change("clock", &keep), Some(true));
++            assert_eq!(aod_change("clock", &format!("{on}:camera-retry")), None);
++            assert_eq!(aod_change("ios", &on), None);
++            assert_eq!(aod_change("off", &on), Some(false));
++            assert_eq!(aod_change("off", &stamp(model, "ikernel-aod=off")), None);
++        }
++        assert_eq!(stamp("SM-S928B", ""), stamp("SM-S928B", clock));
++        assert!(aod_preset("ikernel-aod=wrong").is_err());
++    }
++
+     #[test]
+     fn camera_zoom_shim_is_prepared_only_for_s948_24b156() {
+         let (stage, _guard) = super::super::tests::fixture();

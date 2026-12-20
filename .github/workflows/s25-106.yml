@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
-      VERSION: 0.1.106-s25balanced1
+      VERSION: 0.1.106-s25balanced2
       CARGO_INCREMENTAL: '0'
       CARGO_PROFILE_RELEASE_DEBUG: '0'
       SETUP_QEMU: '0'
@@ -53,10 +53,10 @@ jobs:
         working-directory: source
         run: |
           set -euo pipefail
-          cargo test --locked --manifest-path runtime/Cargo.toml -p onebridges --lib -- hw::test_hw_backend::host_device thermal::tests::rules
-          cargo test --locked --manifest-path runtime/Cargo.toml -p xnuhost --lib -- thermal_ceiling_uclamp_helpers s25_hot_battery s25_soc_burst s25_retries_only host_pdn_is_exclusive torch_camera_preference ikernel_host::camera_link::tests:: ikernel_host::supervisor::tests::descendants
-          cargo test --locked --manifest-path tools/oneios-tool/Cargo.toml -p oneios-fwprep --lib -- s25_lock_migration test_apply_hosted_ios_prefs
-          cargo test --locked --manifest-path tools/oneios-tool/Cargo.toml -p oneios-phone --lib -- s25_camera_inventory
+          cargo test --locked --manifest-path runtime/Cargo.toml -p onebridges --lib -- hw::test_hw_backend::host_device thermal::tests::rules oled_aod_gating_and_three_state_power_transitions
+          cargo test --locked --manifest-path runtime/Cargo.toml -p xnuhost --lib -- s25_aod_switch_precedence the_catalog thermal_ceiling_uclamp_helpers s25_hot_battery s25_soc_burst s25_retries_only host_pdn_is_exclusive torch_camera_preference ikernel_host::camera_link::tests:: ikernel_host::supervisor::tests::descendants
+          cargo test --locked --manifest-path tools/oneios-tool/Cargo.toml -p oneios-fwprep --lib -- s25_aod_presets s25_lock_migration test_apply_hosted_ios_prefs
+          cargo test --locked --manifest-path tools/oneios-tool/Cargo.toml -p oneios-phone --lib -- s25_aod_stamp s25_camera_inventory
       - name: Verify the official 0.1.106 iKernel and GPU stack
         working-directory: source
         env:
