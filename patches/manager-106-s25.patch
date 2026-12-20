@@ -1,0 +1,376 @@
+diff --git a/app-android/app/build.gradle.kts b/app-android/app/build.gradle.kts
+index 6fd380dc..3dbca39f 100644
+--- a/app-android/app/build.gradle.kts
++++ b/app-android/app/build.gradle.kts
+@@ -511,7 +511,7 @@ android {
+     compileSdk { version = release(37) }
+ 
+     defaultConfig {
+-        applicationId = "com.fahadali.oneos"
++        applicationId = "com.fahadali.oneos.oneios"
+         minSdk = 31
+         targetSdk = 36
+         // Friend build 2: the first build that stages and switches (docs/app/DESIGN.md, build 2).
+@@ -753,6 +753,10 @@ android {
+     }
+ 
+     buildTypes {
++        getByName("debug") {
++            versionNameSuffix = "-oneios"
++            isDebuggable = false
++        }
+         release {
+             // What friends get: not debuggable, signed with the OneOS release key.
+             isMinifyEnabled = false
+diff --git a/app-android/app/src/full/AndroidManifest.xml b/app-android/app/src/full/AndroidManifest.xml
+index f6491a8e..994cebe5 100644
+--- a/app-android/app/src/full/AndroidManifest.xml
++++ b/app-android/app/src/full/AndroidManifest.xml
+@@ -42,9 +42,13 @@
+         <!-- iOS 27 (OneiOS)'s page (docs/oneios.md, "In the app"): its state, what stops the switch, Switch to iOS 27. -->
+         <activity
+             android:name=".ui.OneiosActivity"
+-            android:exported="false"
+-            android:label="@string/oneios_title"
+-            android:parentActivityName=".ui.SystemsActivity" />
++            android:exported="true"
++            android:label="OneiOS">
++            <intent-filter>
++                <action android:name="android.intent.action.MAIN" />
++                <category android:name="android.intent.category.LAUNCHER" />
++            </intent-filter>
++        </activity>
+         <!-- Switches: xnuhost's settings in the staged image's xnuhost.conf, from the runtime's catalog (docs/oneios.md, "UI (2026-11-25)"). -->
+         <activity
+             android:name=".ui.OneiosSwitchesActivity"
+diff --git a/app-android/app/src/full/assets/root/oneios_root.sh b/app-android/app/src/full/assets/root/oneios_root.sh
+index d63dff72..5b3da33a 100644
+--- a/app-android/app/src/full/assets/root/oneios_root.sh
++++ b/app-android/app/src/full/assets/root/oneios_root.sh
+@@ -410,6 +410,13 @@ native_companion_present() {
+ 
+ do_status() {
+     [ $# -eq 0 ] || usage "status"
++    if [ -z "$T" ]; then
++        serial=$(getprop ro.boot.serialno)
++        [ -n "$serial" ] || serial=$(getprop ro.serialno)
++        if [ -n "$serial" ] && [ "$serial" != unknown ]; then
++            say "@@RESULT request $(printf '%s' "$serial" | sha256sum | cut -d' ' -f1)"
++        fi
++    fi
+     if [ ! -d "$STAGE" ]; then
+         say "@@RESULT stage none"
+         say "@@OK status"
+diff --git a/app-android/app/src/full/kotlin/com/fahadali/oneos/session/OneiosAuto.kt b/app-android/app/src/full/kotlin/com/fahadali/oneos/session/OneiosAuto.kt
+index b7aa7aa7..e0782336 100644
+--- a/app-android/app/src/full/kotlin/com/fahadali/oneos/session/OneiosAuto.kt
++++ b/app-android/app/src/full/kotlin/com/fahadali/oneos/session/OneiosAuto.kt
+@@ -19,7 +19,7 @@ object OneiosAuto {
+     private val tried = java.util.Collections.synchronizedSet(HashSet<String>())
+ 
+     /** The newest release's runtime version from the last look (kept across runs); null before the first answer. */
+-    fun latest(ctx: Context): String? = UpdateCheck.latestRuntime(ctx)
++    fun latest(ctx: Context): String? = null
+ 
+     /** On the main thread, from the page's render: starts at most one thing. */
+     fun tick(ctx: Context) {
+@@ -45,7 +45,7 @@ object OneiosAuto {
+             return
+         }
+         val latest = latest(app)
+-        val what = OneiosSteps.auto(OneiosSteps.AutoInput(input, idle, latest, checkDue = true, tried.toSet()))
++        val what = OneiosSteps.auto(OneiosSteps.AutoInput(input, idle, latest, checkDue = false, tried.toSet()))
+         if (what == OneiosSteps.Auto.UPDATE_KERNEL && input.tool.last == OneiosSteps.ToolFlow.KERNEL && input.tool.failure != null) return
+         if (what == OneiosSteps.Auto.NONE) return
+         if (what == OneiosSteps.Auto.CHECK_RUNTIME) {
+@@ -56,7 +56,7 @@ object OneiosAuto {
+         tried += OneiosSteps.autoKey(what, input, latest)
+         when (what) {
+             OneiosSteps.Auto.ACTIVATE -> input.tool.builtKc?.let { OneiosJob.activateKernel(app, it) }
+-            OneiosSteps.Auto.UPDATE_RUNTIME -> OneiosJob.downloadRuntime(app, null)
++            OneiosSteps.Auto.UPDATE_RUNTIME -> Unit
+             OneiosSteps.Auto.UPDATE_KERNEL -> OneiosToolJob.run(app, OneiosToolJob.Flow.KERNEL)
+             OneiosSteps.Auto.CHECK_RUNTIME, OneiosSteps.Auto.NONE -> Unit
+         }
+diff --git a/app-android/app/src/full/kotlin/com/fahadali/oneos/session/OneiosJob.kt b/app-android/app/src/full/kotlin/com/fahadali/oneos/session/OneiosJob.kt
+index 1ca64855..fbc20b5d 100644
+--- a/app-android/app/src/full/kotlin/com/fahadali/oneos/session/OneiosJob.kt
++++ b/app-android/app/src/full/kotlin/com/fahadali/oneos/session/OneiosJob.kt
+@@ -573,28 +573,9 @@ object OneiosJob : BackgroundJob<OneiosJob.State>(State(), "oneos-oneios") {
+      * afterwards it holds root's new status, as after any job.
+      */
+     internal fun stageLatestForMakeImage(app: Context, unless: String?): OneiosMakeImage.Runtime {
+-        if (state.busy) return OneiosMakeImage.Runtime.Failed("another iOS job runs")
+-        cancelled = false
+-        meter.reset()
+-        update(state.copy(phase = Phase.DOWNLOADING, job = OneiosFlow.Job.DOWNLOAD_RUNTIME, last = null, failure = null, failureAt = null, message = "Looking for the OneiOS runtime…",
+-            failed = false, done = 0, total = 0, file = null, bytesPerSecond = 0, etaSeconds = null))
+-        val result = runCatching { stageRelease(app, null, unless) }
+-        val why = result.exceptionOrNull()?.let(OneiosFailure::cause)
+-        val offered = state.offered ?: offered(app)
+-        val status = runCatching { cancelled = false; readStatus(app) }.getOrNull() ?: state.status
+-        val (release, line) = result.getOrNull() ?: (null to null)
+-        update(
+-            State(
+-                Phase.IDLE, status, offered, why ?: line ?: "OneiOS runtime ${release?.version} is the newest; it is staged already.", failed = why != null,
+-                last = OneiosFlow.Job.DOWNLOAD_RUNTIME, failure = why, failureAt = state.message?.takeIf { why != null },
+-                runtimeRecord = record(app, OneiosKind.RUNTIME), imageRecord = record(app, OneiosKind.IMAGE),
+-            ),
+-        )
+-        return when {
+-            why != null || release == null -> OneiosMakeImage.Runtime.Failed(why ?: "no runtime in the release")
+-            line == null -> OneiosMakeImage.Runtime.Same(release.version)
+-            else -> OneiosMakeImage.Runtime.Staged(release.version)
+-        }
++        val installed = readStatus(app).runtime?.version
++        return if (installed != null && installed == unless) OneiosMakeImage.Runtime.Same(installed)
++        else OneiosMakeImage.Runtime.Failed("Import the S25 runtime .tar.zst from this phone first.")
+     }
+ 
+     /** Root's status that another flow read (Make iOS image's last one): the iOS screens show it, when no job runs. */
+@@ -612,21 +593,8 @@ object OneiosJob : BackgroundJob<OneiosJob.State>(State(), "oneos-oneios") {
+     }
+ 
+     /** Match the update banner's runtime selection; a specifically requested release never falls back. */
+-    private fun runtimeRelease(tag: String?): OneiosRelease {
+-        val api = http(
+-            if (tag == null) OneiosAppReleases.RECENT_API else OneiosReleases.apiUrl(tag),
+-            accept = "application/vnd.github+json",
+-        )
+-        if (api.first == 404) throw Failed(OneiosReleases.noRelease(tag))
+-        if (api.first != 200) throw Failed("GitHub answered ${api.first} for the release")
+-        val body = api.second.toString(Charsets.UTF_8)
+-        if (tag == null) {
+-            return OneiosAppReleases.recent(body)
+-                .getOrElse { throw Failed(it.message ?: "could not read the releases") }
+-                .runtime ?: throw Failed("No recent OneiOS release has a runtime package.")
+-        }
+-        return OneiosReleases.parse(body).getOrElse { throw Failed(it.message ?: "no runtime in the release") }
+-    }
++    private fun runtimeRelease(tag: String?): OneiosRelease =
++        throw Failed("Use the S25 runtime file from your phone. Web runtime downloads are off in this build.")
+ 
+     /**
+      * The runtime package of OneiOS's latest release (or of [tag]) downloaded and staged: the release, and the line
+@@ -827,15 +795,8 @@ object OneiosJob : BackgroundJob<OneiosJob.State>(State(), "oneos-oneios") {
+         job(ctx, Phase.STAGING, OneiosFlow.Job.UPDATE_IKERNEL, "Checking the current iOS installation…") { app ->
+             val result = nativeUpdate.install(
+                 initial = readStatus(app).also { upgrade?.installed(it) },
+-                updateRuntime = { installed ->
+-                    upgrade?.step(Stage.RUNTIME)
+-                    say("Checking for a newer OneiOS runtime…")
+-                    val (_, line) = stageRelease(app, null, unless = installed, onlyNewer = true)
+-                    if (line != null) {
+-                        healAddonsAfterUpdate(app)
+-                        update(state.copy(done = 0, total = 0, file = null))
+-                    }
+-                    say("Checking the updated runtime…")
++                updateRuntime = {
++                    say("Checking your imported S25 runtime…")
+                     readStatus(app).also { upgrade?.installed(it) }
+                 },
+                 updateNative = {
+@@ -1176,7 +1137,25 @@ object OneiosJob : BackgroundJob<OneiosJob.State>(State(), "oneos-oneios") {
+         // Gunyah's own session stops One UI: never the Android takeover of xnuhost.
+         val effectiveTakeover = (takeover && engine != OneiosEngine.GUNYAH) || engine == OneiosEngine.IKERNEL
+         job(ctx, Phase.SWITCHING, OneiosFlow.Job.SWITCH, "Checking phone profile and switch gates…") { app ->
++            fun requireUnlockedHost() {
++                if (app.getSystemService(android.app.KeyguardManager::class.java)?.isDeviceSecure != false) {
++                    throw Failed("Switch blocked. One UI has a secure lock or its lock status is unavailable.")
++                }
++            }
++            requireUnlockedHost()
+             val facts = FactProbe(app).collect(RootProbe(app).signals())
++            val s25 = when (facts.device) {
++                "pa1q" -> "SM-S931"
++                "pa2q" -> "SM-S936"
++                "pa3q" -> "SM-S938"
++                else -> null
++            }
++            if (s25 == null || facts.model?.startsWith(s25) != true || facts.socProps.model != "SM8750") {
++                throw Failed("This test build requires a matching Galaxy S25, S25+ or S25 Ultra.")
++            }
++            if (OneiosApproval.approvedCode(app, readStatus(app).requestCode) == null) {
++                throw Failed("Open the three-dot menu and import your OneiOS access file first.")
++            }
+             val profile = Profiles.resolve(facts).profile
+             val hostRow = OneiosSystem.hostDeviceFor(OneiosDevices.current(app).devices, facts.model, facts.socProps.model, facts.device)
+             val gate = OneiosSystem.gate(profile, ticked, notThisPhoneTicked, hostRow)
+@@ -1206,6 +1185,7 @@ object OneiosJob : BackgroundJob<OneiosJob.State>(State(), "oneos-oneios") {
+             say("Running pre-switch checks…")
+             upgrade?.step(Stage.PREFLIGHT, label = "Running pre-switch checks…")
+             var lastStep: String? = null
++            requireUnlockedHost()
+             val dispatched = must(
+                 root(
+                     app,
+diff --git a/app-android/app/src/full/kotlin/com/fahadali/oneos/ui/OneiosActions.kt b/app-android/app/src/full/kotlin/com/fahadali/oneos/ui/OneiosActions.kt
+index 48ce38e6..9599e465 100644
+--- a/app-android/app/src/full/kotlin/com/fahadali/oneos/ui/OneiosActions.kt
++++ b/app-android/app/src/full/kotlin/com/fahadali/oneos/ui/OneiosActions.kt
+@@ -163,14 +163,7 @@ internal object OneiosActions {
+      * release), then an older release by its tag, then a file the user has. Before 2026-11-22 this was "Do you have the
+      * file? Yes / No, download it", where the usual way was the second button.
+      */
+-    fun askRuntime(a: AppCompatActivity, picker: OneiosPicker) = choose(
+-        a, R.string.oneios_runtime_choose_title,
+-        listOf(
+-            choice(a, R.string.oneios_runtime_choice_download, R.string.oneios_runtime_choice_download_line) to { download(a, null) },
+-            choice(a, R.string.oneios_runtime_choice_tag, R.string.oneios_runtime_choice_tag_line) to { askTag(a) },
+-            choice(a, R.string.oneios_runtime_choice_file, R.string.oneios_runtime_choice_file_line) to { picker.pick(OneiosKind.RUNTIME) },
+-        ),
+-    )
++    fun askRuntime(a: AppCompatActivity, picker: OneiosPicker) = picker.pick(OneiosKind.RUNTIME)
+ 
+     /**
+      * Runtime engine summary line for [OneiosActivity] and [OneiosSwitchesActivity], combining the active engine
+@@ -318,13 +311,7 @@ internal object OneiosActions {
+     }
+ 
+     /** The runtime's other ways (an older release, a file), for the runtime section of iOS 27's page. */
+-    fun askRuntimeOther(a: AppCompatActivity, picker: OneiosPicker) = choose(
+-        a, R.string.oneios_runtime_choose_title,
+-        listOf(
+-            choice(a, R.string.oneios_runtime_choice_tag, R.string.oneios_runtime_choice_tag_line) to { askTag(a) },
+-            choice(a, R.string.oneios_runtime_choice_file, R.string.oneios_runtime_choice_file_line) to { picker.pick(OneiosKind.RUNTIME) },
+-        ),
+-    )
++    fun askRuntimeOther(a: AppCompatActivity, picker: OneiosPicker) = picker.pick(OneiosKind.RUNTIME)
+ 
+     /**
+      * The image step (docs/oneios.md, "Make iOS image"): where the image comes from, as a list with the recommended
+diff --git a/app-android/app/src/full/kotlin/com/fahadali/oneos/ui/OneiosActivity.kt b/app-android/app/src/full/kotlin/com/fahadali/oneos/ui/OneiosActivity.kt
+index cb5b65eb..29ef195e 100644
+--- a/app-android/app/src/full/kotlin/com/fahadali/oneos/ui/OneiosActivity.kt
++++ b/app-android/app/src/full/kotlin/com/fahadali/oneos/ui/OneiosActivity.kt
+@@ -46,6 +46,23 @@ import dev.oneuiproject.oneui.layout.ToolbarLayout
+  * root verbs, their order and the switch's confirm (with the way back to One UI) are unchanged.
+  */
+ class OneiosActivity : EdgeToEdgeActivity() {
++    private val accessFile = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
++        if (uri != null) {
++            val app = applicationContext
++            val code = OneiosJob.state.status?.requestCode
++            Thread {
++                val message = runCatching {
++                    com.fahadali.oneos.session.OneiosApproval.import(app, uri, code)
++                    "Tester access saved"
++                }.getOrElse { it.message ?: "Could not read the access file" }
++                runOnUiThread {
++                    android.widget.Toast.makeText(app, message, android.widget.Toast.LENGTH_LONG).show()
++                    if (!isFinishing && !isDestroyed) invalidateOptionsMenu()
++                }
++            }.start()
++        }
++    }
++
+     private lateinit var picker: OneiosPicker
+     private lateinit var toolbar: ToolbarLayout
+     private lateinit var primaryColors: ColorStateList
+@@ -184,7 +201,7 @@ class OneiosActivity : EdgeToEdgeActivity() {
+         val kernelDue = if (st?.image != null && st.runtime != null && (kernelState == OneiosSteps.State.TODO || kernelState == OneiosSteps.State.FAILED)) {
+             input.expectedKernel ?: OneiosUpdates.KERNEL_NEXT
+         } else null
+-        val avail = OneiosUpdates.of(st?.runtime?.version, UpdateCheck.latestRuntime(this), kernelDue, BuildConfig.VERSION_CODE, UpdateCheck.app)
++        val avail = OneiosUpdates.of(st?.runtime?.version, null, kernelDue, BuildConfig.VERSION_CODE, null)
+         // A long copy or a tool flow keeps the screen on, as Setting up does.
+         if (s.copying || t.busy) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+         toolbar.setTitle(OneiosSystem.shortName(st?.bootVersion))
+@@ -282,7 +299,7 @@ class OneiosActivity : EdgeToEdgeActivity() {
+             val summary = avail.parts.joinToString(" · ") + "\n" + getString(R.string.oneios_update_available_tap)
+             PrebootCards.row(state, getString(R.string.oneios_update_available_title), summary, chevron = true) {
+                 when {
+-                    avail.runtime != null -> OneiosActions.download(this, null)
++                    avail.runtime != null -> OneiosActions.askRuntime(this, picker)
+                     avail.kernel != null -> action(OneiosSteps.Id.KERNEL, steps.step(OneiosSteps.Id.KERNEL).state)?.invoke()
+                     else -> FixActions.confirmAppUpdate(this)
+                 }
+@@ -585,6 +602,22 @@ class OneiosActivity : EdgeToEdgeActivity() {
+             setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
+             isEnabled = enabled
+         }
++        menu.add("Import access file").apply {
++            isEnabled = idle && st?.requestCode != null
++            setOnMenuItemClickListener { accessFile.launch(arrayOf("*/*")); true }
++        }
++        st?.requestCode?.let { code ->
++            menu.add("Copy tester request code").setOnMenuItemClickListener {
++                getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(
++                    android.content.ClipData.newPlainText("OneiOS request", code)
++                )
++                true
++            }
++        }
++        menu.add("Import S25 runtime").apply {
++            isEnabled = idle
++            setOnMenuItemClickListener { OneiosActions.askRuntime(this@OneiosActivity, picker); true }
++        }
+         if (st?.image != null) item(M_SWITCHES, R.string.oneios_switches)
+         item(M_CHECK, R.string.oneios_menu_check_again, enabled = idle)
+         item(M_CHECKS, R.string.oneios_checks)
+diff --git a/app-android/app/src/full/kotlin/com/fahadali/oneos/ui/OneiosChecksActivity.kt b/app-android/app/src/full/kotlin/com/fahadali/oneos/ui/OneiosChecksActivity.kt
+index fd6763e6..9082b3d9 100644
+--- a/app-android/app/src/full/kotlin/com/fahadali/oneos/ui/OneiosChecksActivity.kt
++++ b/app-android/app/src/full/kotlin/com/fahadali/oneos/ui/OneiosChecksActivity.kt
+@@ -116,8 +116,8 @@ class OneiosChecksActivity : EdgeToEdgeActivity() {
+             else -> {
+                 // No runtime: the tools come with it, so the download is offered first.
+                 PrebootCards.row(top, getString(R.string.oneios_checks_no_runtime), getString(R.string.oneios_checks_no_runtime_line))
+-                PrebootCards.row(top, getString(R.string.oneios_runtime_download), getString(R.string.oneios_checks_download_line), chevron = true, enabled = idle) {
+-                    OneiosJob.downloadRuntime(this, null)
++                PrebootCards.row(top, "Import a runtime", "Choose the S25 .tar.zst on the OneiOS screen.", chevron = true, enabled = idle) {
++                    startActivity(OneiosActivity.intent(this))
+                 }
+             }
+         }
+diff --git a/app-android/app/src/full/res/values/strings.xml b/app-android/app/src/full/res/values/strings.xml
+index f2ef5075..029ca169 100644
+--- a/app-android/app/src/full/res/values/strings.xml
++++ b/app-android/app/src/full/res/values/strings.xml
+@@ -1,7 +1,7 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <!-- The full edition (OneOS): its own texts and the switching screens. -->
+ <resources>
+-    <string name="app_name">OneOS</string>
++    <string name="app_name">OneiOS</string>
+ 
+     <!-- Before you start (first launch until acknowledged; again from Home and About) -->
+     <string name="before_link_summary">What can break, backups and the screen lock</string>
+diff --git a/app-android/app/src/main/AndroidManifest.xml b/app-android/app/src/main/AndroidManifest.xml
+index f4c9e453..c9ed5d53 100644
+--- a/app-android/app/src/main/AndroidManifest.xml
++++ b/app-android/app/src/main/AndroidManifest.xml
+@@ -21,12 +21,7 @@
+ 
+         <activity
+             android:name=".ui.MainActivity"
+-            android:exported="true">
+-            <intent-filter>
+-                <action android:name="android.intent.action.MAIN" />
+-                <category android:name="android.intent.category.LAUNCHER" />
+-            </intent-filter>
+-        </activity>
++            android:exported="false" />
+ 
+         <!-- Shown at launch until acknowledged; MainActivity redirects here. -->
+         <activity
+diff --git a/app-android/core/root/src/main/kotlin/com/fahadali/oneos/core/root/OneiosRoot.kt b/app-android/core/root/src/main/kotlin/com/fahadali/oneos/core/root/OneiosRoot.kt
+index f46cc9d0..9dd4769c 100644
+--- a/app-android/core/root/src/main/kotlin/com/fahadali/oneos/core/root/OneiosRoot.kt
++++ b/app-android/core/root/src/main/kotlin/com/fahadali/oneos/core/root/OneiosRoot.kt
+@@ -434,6 +434,7 @@ exec @SH@ "$F" "$@"
+  * would start now ([ready]) or the one line why not ([notReady]).
+  */
+ data class OneiosStatus(
++    val requestCode: String? = null,
+     val staged: Boolean = false,
+     val runtime: Runtime? = null,
+     val image: Image? = null,
+@@ -548,6 +549,7 @@ data class OneiosStatus(
+                 val w = line.trim().split(' ')
+                 val rest = { n: Int -> w.drop(n).joinToString(" ").takeIf { it.isNotBlank() } }
+                 when (w.firstOrNull()) {
++                    "request" -> s = s.copy(requestCode = w.getOrNull(1)?.takeIf { it.matches(Regex("[0-9a-f]{64}")) })
+                     "stage" -> s = s.copy(staged = w.getOrNull(1) == "present")
+                     "runtime" -> if (w.size >= 5) s = s.copy(runtime = Runtime(w[1], w[2], w[3], w[4], w.getOrNull(5) == "1"))
+                     "image" -> if (w.size >= 4 && w[1] != "none") s = s.copy(image = Image(w[1], w[2], w[3], w.getOrNull(4)?.toLongOrNull()))

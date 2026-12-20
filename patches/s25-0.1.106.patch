@@ -1,0 +1,1419 @@
+diff --git a/runtime/bridges/hw/host_device.rs b/runtime/bridges/hw/host_device.rs
+index f440ad8c..42481842 100644
+--- a/runtime/bridges/hw/host_device.rs
++++ b/runtime/bridges/hw/host_device.rs
+@@ -197,7 +197,7 @@ static TABLE: [HostDevice; 21] = [
+             "artwork-subtype=2556",
+             "corner-radius=19",
+             "hz=60",
+-            "boot-args-add=oneios-hid-buttons-builtin=1 oneios-button-haptics=1 oneios-malloc-reclaim=backboardd,SpringBoard oneios-icons-generation=8 oneios-disable-jobs-add=com.apple.mediaanalysisd,com.apple.mediaanalysisd.service,com.apple.intelligenceflowd,com.apple.intelligenceplatformd,com.apple.PerfPowerServices,com.apple.biomed,com.apple.modelcatalogd oneios-airfair-deadline=1 oneios-gpu-role=1 oneios-screenrec=1 oneios-prewarm=1 oneios-prewarm-archive=1 oneios-prox=1 oneios-baro=1 oneios-fault-around=8",
++            "boot-args-add=oneios-hid-buttons-builtin=1 oneios-button-haptics=1 oneios-malloc-reclaim=backboardd,SpringBoard oneios-icons-generation=8 oneios-disable-jobs-add=com.apple.mediaanalysisd,com.apple.mediaanalysisd.service,com.apple.intelligenceflowd,com.apple.intelligenceplatformd,com.apple.PerfPowerServices,com.apple.biomed,com.apple.modelcatalogd oneios-airfair-deadline=1 oneios-gpu-role=1 oneios-screenrec=1 oneios-prewarm=0 oneios-prewarm-archive=0 oneios-prox=1 oneios-baro=1 oneios-fault-around=8",
+             "pen=auto",
+             "encoder=auto",
+             "session-mode=takeover",
+@@ -208,7 +208,7 @@ static TABLE: [HostDevice; 21] = [
+             "ram-session-reserve=2048M",
+             "thermal-cap-uclamp-max=320",
+             "thermal-cap-dwell-ms=120000",
+-        "clocks-top=oneui",
++            "clocks-top=oneui",
+         ],
+         env: &[
+             "ONEIOS_THERMAL_SOC_TRIPS=1",
+@@ -217,6 +217,7 @@ static TABLE: [HostDevice; 21] = [
+             "ONEIOS_CPU_FAST_FIRST=1",
+             "ONEIOS_CPU_PIN_CORE_CTL=1",
+             "ONEIOS_CPU_ALL_P=1",
++            "ONEIOS_AUDIO_LINGER_S=3",
+         ],
+         takeover: true,
+     },
+@@ -241,7 +242,7 @@ static TABLE: [HostDevice; 21] = [
+             // The panel's rounded corners: 34 dp in the stock ROM's own framework overlay (102 px at @3x; NoNameBuilder/OneiOS 120df342).
+             "corner-radius=34",
+             // Side keys and power key as built-in Consumer Control buttons (NoNameBuilder/OneiOS 23b9b85f) + flagship thermal/efficiency defaults.
+-            "boot-args-add=oneios-hid-buttons-builtin=1 oneios-button-haptics=1 oneios-malloc-reclaim=backboardd,SpringBoard oneios-icons-generation=8 oneios-disable-jobs-add=com.apple.PerfPowerServices,com.apple.mediaanalysisd,com.apple.mediaanalysisd.service,com.apple.intelligenceflowd,com.apple.intelligenceplatformd oneios-airfair-deadline=1 oneios-gpu-role=1 oneios-screenrec=1 oneios-prewarm=1 oneios-prewarm-archive=1 oneios-prox=1 oneios-baro=1",
++            "boot-args-add=oneios-hid-buttons-builtin=1 oneios-button-haptics=1 oneios-malloc-reclaim=backboardd,SpringBoard oneios-icons-generation=8 oneios-disable-jobs-add=com.apple.PerfPowerServices,com.apple.mediaanalysisd,com.apple.mediaanalysisd.service,com.apple.intelligenceflowd,com.apple.intelligenceplatformd oneios-airfair-deadline=1 oneios-gpu-role=1 oneios-screenrec=1 oneios-prewarm=0 oneios-prewarm-archive=0 oneios-prox=1 oneios-baro=1",
+             // Case temperature from the stock android.hardware.thermal HAL (SKIN), with files as fallback (NoNameBuilder/OneiOS 9bed1282).
+             "hw-backend-thermal=treble",
+             "hw-backend-fallback=1",
+@@ -263,6 +264,7 @@ static TABLE: [HostDevice; 21] = [
+             "ONEIOS_THERMAL_SKIN=39,42,44,46,47",
+             "ONEIOS_CPU_FAST_FIRST=1",
+             "ONEIOS_CPU_PIN_CORE_CTL=1",
++            "ONEIOS_AUDIO_LINGER_S=3",
+         ],
+         takeover: true,
+     },
+@@ -291,25 +293,42 @@ static TABLE: [HostDevice; 21] = [
+         platforms: &["sun"],
+         config: &[
+             "panel-fallback=1440x3120@120",
+-            "boot-args-add=oneios-hid-buttons-builtin=1 oneios-button-haptics=1 oneios-malloc-reclaim=backboardd,SpringBoard oneios-icons-generation=8 oneios-disable-jobs-add=com.apple.PerfPowerServices,com.apple.mediaanalysisd,com.apple.mediaanalysisd.service,com.apple.intelligenceflowd,com.apple.intelligenceplatformd oneios-airfair-deadline=1 oneios-gpu-role=1 oneios-screenrec=1 oneios-prewarm=1 oneios-prewarm-archive=1 oneios-prox=1 oneios-baro=1",
++            // Render at iPhone Pro @3x geometry, then scale once to the QHD panel.
++            // This preserves 120 Hz while avoiding the 1440x3120 guest workload and
++            // the 480-point-wide status bar seen in the 2026-12-13 S25+ session.
++            "width=1179",
++            "height=2556",
++            "scale=3",
++            "artwork-subtype=2556",
++            "hz=120",
++            "boot-args-add=oneios-hid-buttons-builtin=1 oneios-button-haptics=1 oneios-malloc-reclaim=backboardd,SpringBoard oneios-icons-generation=8 oneios-disable-jobs-add=com.apple.PerfPowerServices,com.apple.mediaanalysisd,com.apple.mediaanalysisd.service,com.apple.intelligenceflowd,com.apple.intelligenceplatformd oneios-airfair-deadline=1 oneios-gpu-role=1 oneios-screenrec=1 oneios-prewarm=0 oneios-prewarm-archive=0 oneios-prox=1 oneios-baro=1 oneios-fault-around=8",
+             "hw-backend-haptics=treble",
+             "hw-backend-fallback=1",
+             "encoder=auto",
+             "session-mode=takeover",
+             "display-ack=send",
+-            "gpu-level=hold",
+-            "gpu-anim-hold-ms=1200",
+-            "cpu-ui-hold-ms=250",
++            "clocks-top=oneui",
++            "gpu-level=deadline",
++            // The 2026-12-13 S25+ session spent most active frames at Top and
++            // reached 50.1 C case / 49.0 C battery. Shorten burst residency;
++            // keep the deadline governor and 120 Hz capability.
++            "gpu-anim-hold-ms=150",
++            "cpu-ui-hold-ms=50",
+             "sensors-hz=20",
+             "ram-session-reserve=2048M",
+-            "thermal-cap-uclamp-max=448",
+-            "thermal-cap-dwell-ms=120000",
++            "thermal-cap-uclamp-max=320",
++            "thermal-cap-dwell-ms=60000",
+         ],
+         env: &[
+             "ONEIOS_THERMAL_SOC_TRIPS=1",
+             "ONEIOS_THERMAL_SOC_SAMPLES=3",
++            // Match the other S25 variants: the stronger case response starts
++            // at 47 C instead of waiting for the default 50 C threshold.
++            "ONEIOS_THERMAL_SKIN=39,42,44,46,47",
++            "ONEIOS_THERMAL_PROGRESSIVE=1",
+             "ONEIOS_CPU_FAST_FIRST=1",
+             "ONEIOS_CPU_PIN_CORE_CTL=1",
++            "ONEIOS_AUDIO_LINGER_S=3",
+         ],
+         takeover: true,
+     },
+diff --git a/runtime/bridges/hw/test_hw_backend.rs b/runtime/bridges/hw/test_hw_backend.rs
+index acd2fc26..f9464218 100644
+--- a/runtime/bridges/hw/test_hw_backend.rs
++++ b/runtime/bridges/hw/test_hw_backend.rs
+@@ -112,6 +112,8 @@ fn host_device() {
+                     || v.starts_with("ONEIOS_THERMAL_SOC_TRIPS=")
+                     || v.starts_with("ONEIOS_THERMAL_SOC_SAMPLES=")
+                     || v.starts_with("ONEIOS_THERMAL_SKIN=")
++                    || v.starts_with("ONEIOS_THERMAL_PROGRESSIVE=")
++                    || v.starts_with("ONEIOS_AUDIO_LINGER_S=")
+                     || v.starts_with("ONEIOS_AUDIO_PROBE_PREFILL=")
+                     || v.starts_with("ONEIOS_CAMERA_RAW=")
+                     || v.starts_with("ONEIOS_CPU_FAST_FIRST=")
+@@ -290,8 +292,25 @@ fn host_device() {
+     let p = phone(&tmp, "s25plus-rom", "SM-S936B", "custom", "sun", "SM8750", "QTI");
+     assert_eq!(detect(&p, &empty), ("galaxy-s25-plus", "matched by ro.product.model=SM-S936B".to_owned()));
+     let s25p = host_find("galaxy-s25-plus").unwrap();
++    // Keep the Metal renderer, but do not replay or compile its pipeline cache
++    // in the background on the three S25 variants while measuring idle heat.
++    for model in ["galaxy-s25", "galaxy-s25-plus", "galaxy-s25-ultra"] {
++        let profile = host_find(model).unwrap();
++        assert!(profile
++            .config
++            .iter()
++            .any(|entry| entry.starts_with("boot-args-add=")
++                && entry.contains("oneios-prewarm=0 oneios-prewarm-archive=0")));
++    }
+     assert!(
+-        s25p.config.contains(&"panel-fallback=1440x3120@120") && !s25p.config.iter().any(|c| c.contains("1080x2340"))
++        s25p.config.contains(&"panel-fallback=1440x3120@120")
++            && s25p.config.contains(&"width=1179")
++            && s25p.config.contains(&"height=2556")
++            && s25p.config.contains(&"scale=3")
++            && s25p.config.contains(&"artwork-subtype=2556")
++            && s25p.config.contains(&"hz=120")
++            && s25p.config.iter().any(|entry| entry.contains("oneios-fault-around=8"))
++            && !s25p.config.iter().any(|c| c.contains("1080x2340"))
+     );
+     assert!(s25p.config.iter().any(|c| c.starts_with("boot-args-add=")
+         && c.contains("oneios-hid-buttons-builtin=1")
+@@ -300,8 +319,12 @@ fn host_device() {
+     assert!(
+         s25p.config.contains(&"encoder=auto")
+             && s25p.config.contains(&"session-mode=takeover")
+-            && s25p.config.contains(&"thermal-cap-uclamp-max=448")
+-            && s25p.config.contains(&"thermal-cap-dwell-ms=120000")
++            && s25p.config.contains(&"clocks-top=oneui")
++            && s25p.config.contains(&"gpu-level=deadline")
++            && s25p.config.contains(&"gpu-anim-hold-ms=150")
++            && s25p.config.contains(&"cpu-ui-hold-ms=50")
++            && s25p.config.contains(&"thermal-cap-uclamp-max=320")
++            && s25p.config.contains(&"thermal-cap-dwell-ms=60000")
+             && s25p.config.contains(&"sensors-hz=20")
+             && s25p.config.contains(&"ram-session-reserve=2048M")
+     );
+@@ -310,8 +333,11 @@ fn host_device() {
+             == [
+                 "ONEIOS_THERMAL_SOC_TRIPS=1",
+                 "ONEIOS_THERMAL_SOC_SAMPLES=3",
++                "ONEIOS_THERMAL_SKIN=39,42,44,46,47",
++                "ONEIOS_THERMAL_PROGRESSIVE=1",
+                 "ONEIOS_CPU_FAST_FIRST=1",
+                 "ONEIOS_CPU_PIN_CORE_CTL=1",
++                "ONEIOS_AUDIO_LINGER_S=3",
+             ]
+             && s25p.takeover
+     );
+diff --git a/runtime/bridges/thermal/mod.rs b/runtime/bridges/thermal/mod.rs
+index 32bb5e09..92fd7dfa 100644
+--- a/runtime/bridges/thermal/mod.rs
++++ b/runtime/bridges/thermal/mod.rs
+@@ -226,7 +226,7 @@ pub struct State {
+     pub skin_level: u32,
+     pub soc_level: u32,
+     pub battery_level: u32,
+-    /// xnuhost's step: cap_for (0, or CAP_CRITICAL)
++    /// Host step: cap_for (0 or CAP_CRITICAL), or 0..4 with opt-in progressive limits.
+     pub cap: u32,
+     pub raw: Raw,
+     /// The last SoC readings that were not missing, newest first.
+@@ -310,6 +310,23 @@ pub fn cap_for(s: &State) -> u32 {
+     }
+ }
+ 
++/// Optional graduated host cap. The default policy remains `cap_for`; this
++/// only runs when a device profile explicitly opts in and uses uclamp ceilings.
++/// SoC junction temperature stays under the phone kernel's own thermal rules.
++pub fn progressive_cap_for(s: &State) -> u32 {
++    if s.skin_level >= SLEEPING || s.battery_level >= TRAPPING {
++        4
++    } else if s.skin_level >= TRAPPING {
++        3
++    } else if s.skin_level >= HEAVY || s.battery_level >= HEAVY {
++        2
++    } else if s.skin_level >= MODERATE {
++        1
++    } else {
++        0
++    }
++}
++
+ /// The cap after the dwell (`thermal-cap-dwell-ms`, 0: off, today's behaviour). A raise applies at once (cooling later
+ /// is never wrong); a drop applies only once the last applied cap has stood `dwell_ms` — until then the previous cap
+ /// stays. The S24 Ultra rides its 48-50 C sleep threshold under a load that does not end: SLEEPING in at 50.0 C (the
+diff --git a/runtime/bridges/thermal/session.rs b/runtime/bridges/thermal/session.rs
+index c12775e5..3923b674 100644
+--- a/runtime/bridges/thermal/session.rs
++++ b/runtime/bridges/thermal/session.rs
+@@ -43,6 +43,8 @@ pub struct Options {
+     /// The critical cell step is off whatever the environment says (xnuhost's `thermal-cap=0`, the default): the
+     /// level still goes to iOS, the CPU keeps every core. See [`cap_for`].
+     pub cap_off: bool,
++    /// Opt-in graduated host cap, only used with a per-thread uclamp ceiling.
++    pub progressive_cap: bool,
+     /// 0: none (today). `thermal-cap-dwell-ms`: once the step stands, a lower one applies only after this long (a
+     /// raise applies at once); see [`super::dwell_cap`] and the S24 Ultra's threshold ride it stops.
+     pub cap_dwell_ms: u32,
+@@ -158,6 +160,7 @@ struct Shared {
+     limits: Limits,
+     poll: Duration,
+     cap_off: bool,
++    progressive_cap: bool,
+     cap_dwell_ms: u32,
+     load_ms: u32,
+     run: Mutex<Run>,
+@@ -255,6 +258,9 @@ impl Shared {
+     fn step(&self, run: &mut Run) {
+         let raw = self.sensors_read(run);
+         let mut next = decide(&self.limits, &raw, Some(&run.now));
++        if self.progressive_cap {
++            next.cap = super::progressive_cap_for(&next);
++        }
+         if self.cap_off {
+             next.cap = 0;
+         }
+@@ -480,6 +486,7 @@ impl Thermal {
+             limits,
+             poll: Duration::from_millis(poll_ms.into()),
+             cap_off,
++            progressive_cap: o.progressive_cap,
+             cap_dwell_ms,
+             load_ms,
+             run: Mutex::new(Run { load, battery_units, clocks, procs, ..empty_run() }),
+@@ -489,6 +496,9 @@ impl Thermal {
+             let mut run = lock(&shared.run);
+             let raw = shared.sensors_read(&mut run);
+             run.now = decide(&shared.limits, &raw, None);
++            if shared.progressive_cap {
++                run.now.cap = super::progressive_cap_for(&run.now);
++            }
+             if shared.cap_off {
+                 run.now.cap = 0;
+             }
+diff --git a/runtime/bridges/thermal/tests.rs b/runtime/bridges/thermal/tests.rs
+index 79baf8f9..384d8064 100644
+--- a/runtime/bridges/thermal/tests.rs
++++ b/runtime/bridges/thermal/tests.rs
+@@ -156,6 +156,22 @@ fn rules() {
+     at.skin_level = NOMINAL;
+     at.battery_level = TRAPPING;
+     assert_eq!(cap_for(&at), CAP_CRITICAL);
++    // The S25+ opt-in limits heat gradually while leaving the default rule intact.
++    assert_eq!(progressive_cap_for(&State::default()), 0);
++    at.battery_level = NOMINAL;
++    at.skin_level = MODERATE;
++    assert_eq!(progressive_cap_for(&at), 1);
++    at.skin_level = HEAVY;
++    assert_eq!(progressive_cap_for(&at), 2);
++    at.skin_level = TRAPPING;
++    assert_eq!(progressive_cap_for(&at), 3);
++    at.skin_level = SLEEPING;
++    assert_eq!(progressive_cap_for(&at), 4);
++    at.skin_level = NOMINAL;
++    at.battery_level = HEAVY;
++    assert_eq!(progressive_cap_for(&at), 2);
++    at.battery_level = TRAPPING;
++    assert_eq!(progressive_cap_for(&at), 4);
+     assert!(level_name(TRAPPING) == "trapping" && level_name(7) == "?");
+     // what is worth a message
+     let (a, mut b) = (s.clone(), s.clone());
+diff --git a/runtime/scripts/oneios_switch.sh b/runtime/scripts/oneios_switch.sh
+index 6c0ade62..178de4f4 100755
+--- a/runtime/scripts/oneios_switch.sh
++++ b/runtime/scripts/oneios_switch.sh
+@@ -580,9 +580,21 @@ check_list() {
+ #   S25 Ultra's row: issue 121's v0.1.64 sessions ran its prime pair at 4.47 GHz where One UI held 3.28, the case to
+ #   55.7 C). The floors (scaling_min_freq, cpufreq_min_limit) and the GPU are lifted in both. The Android takeover's
+ #   cell cap scales from what is written here (its top: the third column of control/base/clocks).
++# Respect the physical phone even when an engine/profile is forced.
++s25_family() {
++    case "$(getprop ro.product.model):$(getprop ro.product.device):$(getprop ro.soc.model)" in
++        SM-S931*:pa1q:SM8750|SM-S936*:pa2q:SM8750|SM-S938*:pa3q:SM8750) return 0 ;;
++        *) return 1 ;;
++    esac
++}
+ CLOCKS_TOP=hardware
+ clocks_top_pick() { # <xnuhost to ask>
+-    S26_SOC_POLICY=0
++    S26_SOC_POLICY=0 S25_POLICY=0
++    if s25_family; then
++        CLOCKS_TOP=oneui S25_POLICY=1
++        echo "S25: retaining One UI CPU and GPU ceilings for ${ENGINE:-xnu}"
++        return 0
++    fi
+     ci=$("$1" --host-info $(for f in "$STAGE/image/xnuhost.conf" "$STAGE/image/overlay/userland/xnuhost.conf" "$STAGE/config/xnuhost.conf"; do [ -f "$f" ] && echo "--config $f"; done) 2>/dev/null </dev/null | grep -m1 '^host-info: ')
+     if [ "${ENGINE:-xnu}" = ikernel ]; then
+         # Keep the native default on other devices.
+@@ -623,7 +635,8 @@ clocks_save() {
+         nv=-1
+         if [ "$CLOCKS_TOP:$n" = oneui:cpufreq_max_limit ] && [ "${v#-}" = "$v" ]; then
+             ftop=$(cat "$T"/sys/devices/system/cpu/cpufreq/policy*/cpuinfo_max_freq 2>/dev/null | clock_top)
+-            [ -z "$ftop" ] || [ "$v" -lt $((ftop / 100 * 60)) ] || nv=$v
++            if [ "${S25_POLICY:-0}" = 1 ]; then nv=$v
++            else [ -z "$ftop" ] || [ "$v" -lt $((ftop / 100 * 60)) ] || nv=$v; fi
+         fi
+         case "${v#-}" in ''|*[!0-9]*) ;; *) echo "/sys/devices/system/cpu/cpufreq_limit/$n $v $nv" >> "$out" ;; esac
+     done
+@@ -637,7 +650,7 @@ clocks_save() {
+         # oneui: One UI's ceiling, never above the hardware's or under 60 % of it (a warm One UI's 1.7-2.0 GHz caps,
+         # docs/hardware.md 7d, would otherwise hold the whole session there).
+         [ "$CLOCKS_TOP" != oneui ] || [ "$mx" -ge "$hi" ] || top=$mx
+-        [ "$top" -ge $((hi / 100 * 60)) ] || top=$((hi / 100 * 60))
++        [ "${S25_POLICY:-0}" = 1 ] || [ "$top" -ge $((hi / 100 * 60)) ] || top=$((hi / 100 * 60))
+         if [ "${S26_SOC_POLICY:-0}" = 1 ]; then
+             case "${pol##*/}" in
+                 policy0) boot_top=2112000 ;;
+@@ -652,9 +665,11 @@ clocks_save() {
+     # (no KGSL on the Galaxy A56, issue 73) printed "can't open ..." into switch.log on every switch.
+     g="$T/sys/kernel/gpu"
+     v=$(cat "$g/gpu_max_clock" 2>/dev/null); top=$(clock_top 2>/dev/null < "$g/gpu_freq_table")
++    [ "${S25_POLICY:-0}" != 1 ] || top=""
+     case "$v" in ''|*[!0-9]*) ;; *) [ -z "$top" ] || echo "/sys/kernel/gpu/gpu_max_clock $v $top" >> "$out" ;; esac
+     k="$T/sys/class/kgsl/kgsl-3d0"
+     v=$(cat "$k/max_gpuclk" 2>/dev/null); top=$(clock_top 2>/dev/null < "$k/gpu_available_frequencies")
++    [ "${S25_POLICY:-0}" != 1 ] || top=""
+     case "$v" in ''|*[!0-9]*) ;; *) [ -z "$top" ] || echo "/sys/class/kgsl/kgsl-3d0/max_gpuclk $v $top" >> "$out" ;; esac
+     pl=""
+     [ ! -e "$k/thermal_pwrlevel" ] || pl="; KGSL thermal_pwrlevel $(cat "$k/thermal_pwrlevel" 2>/dev/null)"
+@@ -1099,7 +1114,7 @@ takeover_checks() { # <xnuhost to ask>
+ # readings 2 C below the holding threshold. S26 junction caps recover independently after 24 quarter-second ticks.
+ # The earlier decision not to use case temperature for the takeover CPU cap was based on hosted-session temperatures;
+ # the explicit case cap here is reversible and independent from the cell cap.
+-# The measured base S25 uses its own opt-in lrp policy (45/47 C, 80/60 %); other phones keep the existing policy.
++# Matched S25 phones begin limiting at 42 C and request return at 47 C cell. Other phones retain stock policy.
+ # Only scaling_max_freq of the policies clocks_save saved (and the S26 GPU max-clock nodes) is written, never above
+ # the top clocks_tops wrote, never under cpuinfo_min_freq; never scaling_min_freq, a thermal node or /sys/power.
+ CAP_EVERY=2
+@@ -1109,12 +1124,21 @@ SOC_RECOVER_TICKS=24
+ cap_battery_level() { # <cell> <margin>, tenths of a degree: LV
+     cl_b=$(($1 + $2))
+     if [ $cl_b -ge $CAP_CELL_LIMIT ]; then LV=3
++    elif [ "${CASE_POLICY:-}" = s25-balanced ] && [ "$cl_b" -ge 440 ]; then LV=2
++    elif [ "${CASE_POLICY:-}" = s25-balanced ] && [ "$cl_b" -ge 420 ]; then LV=1
+     elif [ $cl_b -ge 520 ]; then LV=2
+     elif [ $cl_b -ge 500 ]; then LV=1
+     else LV=0; fi
+ }
+ cap_case_level() { # <case> <margin>, tenths of a degree: LV; matches app/switcher/assets/oneos_switch.sh
+     cl_b=$(($1 + $2))
++    if [ "$CASE_POLICY" = s25-balanced ]; then
++        if [ "$cl_b" -ge 460 ]; then LV=3
++        elif [ "$cl_b" -ge 440 ]; then LV=2
++        elif [ "$cl_b" -ge 420 ]; then LV=1
++        else LV=0; fi
++        return 0
++    fi
+     if [ "$CASE_POLICY" != s25-lrp ] && [ "$cl_b" -ge 500 ]; then LV=3
+     elif [ $cl_b -ge 470 ]; then LV=2
+     elif [ $cl_b -ge 450 ]; then LV=1
+@@ -1396,7 +1420,9 @@ case "$MODE" in
+         CASE_F="$T/sys/class/power_supply/battery/lrp" CASE_N=lrp
+         [ -r "$CASE_F" ] || CASE_F="$T/sys/class/sec/sec-ap-thermistor/temperature" CASE_N=sec-ap-thermistor
+         CASE_POLICY=standard
+-        if [ "$(getprop ro.product.model)" = SM-S931B ]; then
++        if s25_family; then
++            CASE_POLICY=s25-balanced CAP_CELL_LIMIT=470
++        elif [ "$(getprop ro.product.model)" = SM-S931B ]; then
+             CASE_POLICY=off
+             case "$(takeover_conf s25-case-cpu-cap):$(getprop ro.product.device):$(getprop ro.soc.model):$CASE_N" in
+                 1:pa1q:SM8750:lrp|yes:pa1q:SM8750:lrp|true:pa1q:SM8750:lrp) CASE_POLICY=s25-lrp ;;
+@@ -1451,8 +1477,19 @@ case "$MODE" in
+                 read -r st < "$CTL/state" 2>/dev/null || st=""
+                 case "$st" in starting|running) ;; *) return 1 ;; esac
+                 [ ! -e "$CTL/cpu-cap.off" ] || return 1
++                if [ "$CASE_POLICY" = s25-balanced ]; then
++                    # Only undo caps we set ourselves. Respect a tighter external limit.
++                    read -r current < "$T$node" 2>/dev/null || continue
++                    case "$current" in ''|*[!0-9]*) continue ;; esac
++                    eval "previous=\${last_cap_$i:-}"
++                    if [ "$current" -lt "$want" ] && [ "$current" != "$previous" ]; then
++                        out="$out $(pol_name "$node")=$current(external)"
++                        continue
++                    fi
++                fi
+                 if echo "$want" 2>/dev/null > "$T$node"; then
+                     read -r got < "$T$node" 2>/dev/null || got="?"
++                    case "$got" in ''|*[!0-9]*) ;; *) eval "last_cap_$i=$got" ;; esac
+                     out="$out $(pol_name "$node")=$got"
+                 else
+                     out="$out $(pol_name "$node"):not-written"
+@@ -2719,7 +2756,7 @@ if [ "${S26_SOC_POLICY:-0}" = 1 ]; then
+     fi
+     echo "S26_SOC_BOOT_CLOCKS=VERIFIED"
+ fi
+-# The Android takeover's CPU cap: case 45/47/50 C, battery 50/52/55 C; only battery level 3 asks for return.
++# The Android takeover uses cap_case_level and cap_battery_level. Only battery level 3 requests return.
+ # Not a condition of the session: without it the session runs as a hosted one does (the kernel's trips, xnuhost's
+ # thermal step); the return writes One UI's clocks back either way.
+ if [ "$SMODE" = takeover ]; then
+diff --git a/runtime/xnuhost/src/ikernel_host/bridge.rs b/runtime/xnuhost/src/ikernel_host/bridge.rs
+index 225f4ac0..94652dd6 100644
+--- a/runtime/xnuhost/src/ikernel_host/bridge.rs
++++ b/runtime/xnuhost/src/ikernel_host/bridge.rs
+@@ -62,7 +62,7 @@ pub struct Paths {
+     /// The flashlight route is independent of the SM-S928 network and thermal policies.
+     pub torch_mode: TorchMode,
+     pub s24_ultra: bool,
+-    pub s25_ultra: bool,
++    pub s25_family: bool,
+     pub touch_wake: WakePolicy,
+     /// Host-served haptics socket (`<parent of ikernel-root>/haptic.sock`, empty to disable in tests)
+     pub haptic_socket: String,
+@@ -134,7 +134,7 @@ impl Default for Paths {
+             torch_socket: String::new(),
+             torch_mode: TorchMode::SysfsFirst,
+             s24_ultra: false,
+-            s25_ultra: false,
++            s25_family: false,
+             touch_wake: WakePolicy::Disabled,
+             haptic_socket: String::new(),
+             mic_dir: String::new(),
+@@ -360,7 +360,7 @@ impl Bridge {
+         if self.paths.cell_iradio {
+             *self.cell.lock().unwrap_or_else(|e| e.into_inner()) = CellLink::start();
+         }
+-        let boost = KgslBoost::start(self.paths.gpu_level, self.paths.gpu_anim_hold_ms);
++        let boost = KgslBoost::start(self.paths.gpu_level, self.paths.gpu_anim_hold_ms, self.paths.s25_family);
+         if let (Some(k), Some(control)) = (&boost, &self.control) {
+             k.set_control_reporter(control.clone());
+         }
+@@ -483,7 +483,7 @@ impl Bridge {
+         });
+         let tcfg = ThermalConfig {
+             case_first: self.paths.s24_ultra && std::env::var_os("ONEIOS_THERMAL_SOC").is_none(),
+-            s25_ultra: self.paths.s25_ultra,
++            s25_family: self.paths.s25_family,
+             pressure_file: (!self.paths.thermal_level_file.is_empty()).then(|| self.paths.thermal_level_file.clone()),
+             guest_pressure_file: (!self.paths.guest_thermal_level_file.is_empty())
+                 .then(|| self.paths.guest_thermal_level_file.clone()),
+@@ -967,7 +967,7 @@ impl TorchMode {
+     pub(super) fn select(model: &str, backend: &str) -> Self {
+         // On the S24 Ultra, base S25 (#308) and Z Fold5 (#416), accepting a write to the first
+         // Qualcomm switch does not prove that it controls the rear LED.
+-        let prefer_helper = ["SM-S928", "SM-S931", "SM-F946"].iter().any(|m| model.starts_with(m));
++        let prefer_helper = ["SM-S928", "SM-S931", "SM-S936", "SM-S938", "SM-F946"].iter().any(|m| model.starts_with(m));
+         if backend.eq_ignore_ascii_case("helper") {
+             Self::HelperOnly
+         } else if prefer_helper && !backend.eq_ignore_ascii_case("sysfs") {
+@@ -1430,12 +1430,12 @@ mod tests {
+ 
+     #[test]
+     fn torch_camera_preference_is_model_scoped_and_overridable() {
+-        for model in ["SM-S931U", "SM-F946B", "SM-S931B", "SM-S928B"] {
++        for model in ["SM-S931U", "SM-F946B", "SM-S931B", "SM-S928B", "SM-S936B", "SM-S938U"] {
+             assert_eq!(TorchMode::select(model, ""), TorchMode::HelperFirst, "{model}");
+             assert_eq!(TorchMode::select(model, "sysfs"), TorchMode::SysfsFirst);
+             assert_eq!(TorchMode::select(model, "helper"), TorchMode::HelperOnly);
+         }
+-        for model in ["SM-S936B", "SM-S938U", "SM-S948B", ""] {
++        for model in ["SM-S948B", ""] {
+             assert_eq!(TorchMode::select(model, ""), TorchMode::SysfsFirst, "{model}");
+             assert_eq!(TorchMode::select(model, "HELPER"), TorchMode::HelperOnly);
+         }
+diff --git a/runtime/xnuhost/src/ikernel_host/camera_link.rs b/runtime/xnuhost/src/ikernel_host/camera_link.rs
+index 7529f2b1..69c7f2d7 100644
+--- a/runtime/xnuhost/src/ikernel_host/camera_link.rs
++++ b/runtime/xnuhost/src/ikernel_host/camera_link.rs
+@@ -1410,9 +1410,9 @@ fn close_helper(helper: &mut Option<HelperSession>) {
+     }
+ }
+ 
+-/// The models whose stills are YUV unless `ONEIOS_CAMERA_RAW` asks for RAW16: the S26 Ultra, and the Z Fold5, whose
++/// Prefer YUV stills on the S25 family, S26 Ultra, and the Z Fold5, whose
+ /// HAL does not return from the rear camera's start with a RAW16 stream (#416).
+-const YUV_STILL_MODELS: [&str; 2] = ["SM-S948", "SM-F946"];
++const YUV_STILL_MODELS: [&str; 5] = ["SM-S931", "SM-S936", "SM-S938", "SM-S948", "SM-F946"];
+ 
+ fn yuv_still_model(model: &str) -> bool {
+     YUV_STILL_MODELS.iter().any(|m| model.starts_with(m))
+@@ -1607,6 +1607,26 @@ fn restart_before_header(
+     Ok(())
+ }
+ 
++// A failed Start has no wire header yet. A preview-only retry lets the
++// existing preview shutter path deliver a photo at the negotiated size.
++fn s25_preview_retry(model: &str, err: i32, raw: bool, fixed_fps: bool, size: (u32, u32)) -> bool {
++    !raw && !fixed_fps
++        && matches!(err, libc::EINVAL | libc::ENOTSUP)
++        && matches!(size, (1920, 1080) | (1280, 720))
++        && ["SM-S931", "SM-S936", "SM-S938"].iter().any(|m| model.starts_with(m))
++}
++
++#[test]
++fn s25_retries_only_rejected_yuv_stream_combinations() {
++    let retry = |code, raw, fixed| s25_preview_retry("SM-S936B", code, raw, fixed, (1920, 1080));
++    assert!(retry(libc::EINVAL, false, false));
++    assert!(!retry(libc::EINVAL, true, false));
++    assert!(!retry(libc::ENOTSUP, false, true));
++    assert!(!retry(libc::EPIPE, false, false));
++    assert!(!retry(libc::EACCES, false, false));
++    assert!(!s25_preview_retry("SM-S928B", libc::EINVAL, false, false, (1280, 720)));
++}
++
+ fn stream_peer(
+     peer: OwnedFd,
+     incoming: &mut Incoming,
+@@ -2142,6 +2162,31 @@ fn stream_peer(
+         }
+         let err = notify.stream_err.load(Ordering::Acquire);
+         if err != 0 {
++            // Only the first acknowledgement, never a lens switch, ongoing
++            // stream, transport failure, or a stale reply to an earlier mode.
++            if expected_start_seq == 1 && notify.state_seq.load(Ordering::Acquire) == 1
++                && !stream_started && !header_sent && still_req.is_some()
++                && s25_preview_retry(model.as_deref().unwrap_or_default(), err, tx.raw_still,
++                                     requested_fps.is_some(), (req_w, req_h))
++            {
++                logi!("ikernel: camera: role {} rejected combined streams ({}), retrying 720p preview", role, err);
++                notify.stream_err.store(0, Ordering::Release);
++                notify.frame_ready.store(false, Ordering::Release);
++                notify.still_ready.store(false, Ordering::Release);
++                candidate_frame = None;
++                expected_start_seq += 1;
++                pending_header_mode = Some((1280, 720, 30));
++                start_deadline = Instant::now() + Duration::from_millis(timeouts.start_ack_ms.max(1) as u64);
++                if session.camera.start(role, 1280, 720, 30).is_err() {
++                    recycle_helper = true;
++                    break;
++                }
++                replay_controls_for_role(&session.camera, &active_controls, active_rotation);
++                if let Some(zoom) = active_controls.zoom_ratio {
++                    let _ = session.camera.set_control(CameraControl::ZoomRatio(zoom));
++                }
++                continue;
++            }
+             loge!("ikernel: camera: role {} stream error (errno {}, helper pid {})", role, err, session.camera.pid());
+             if err == libc::EPIPE {
+                 recycle_helper = true;
+@@ -2489,6 +2534,10 @@ mod tests {
+         assert!(raw_camera_allowed(None, false));
+         assert!(raw_camera_allowed(Some(OsStr::new("1")), true));
+         assert!(!raw_camera_allowed(Some(OsStr::new("0")), false));
++        for model in ["SM-S931B", "SM-S936B", "SM-S938U"] {
++            assert!(!raw_camera_allowed(None, yuv_still_model(model)));
++            assert!(raw_camera_allowed(Some(OsStr::new("1")), yuv_still_model(model)));
++        }
+         assert!(yuv_still_model("SM-S948B") && yuv_still_model("SM-F946B"));
+         assert!(!yuv_still_model("SM-S928B") && !yuv_still_model(""));
+         let mut hung = false;
+diff --git a/runtime/xnuhost/src/ikernel_host/kgsl_boost.rs b/runtime/xnuhost/src/ikernel_host/kgsl_boost.rs
+index d1e89aac..0578ddb7 100644
+--- a/runtime/xnuhost/src/ikernel_host/kgsl_boost.rs
++++ b/runtime/xnuhost/src/ikernel_host/kgsl_boost.rs
+@@ -98,10 +98,39 @@ enum ThermalTier {
+     Critical,
+ }
+ 
++#[test]
++fn s25_hot_battery_relaxes_boost_and_requires_cooling() {
++    use ThermalTier::*;
++    let batt = |v| ThermalSample { batt_deci_c: Some(v), ..Default::default() };
++    assert_eq!(Full.step(ThermalSample::default(), true), Critical);
++    assert_eq!(Full.step(batt(390), true), Warm);
++    assert_eq!(Warm.step(batt(420), true), Hot);
++    assert_eq!(Hot.step(batt(440), true), Critical);
++    assert_eq!(Critical.step(batt(425), true), Critical);
++    assert_eq!(Critical.step(batt(419), true), Hot);
++    assert_eq!(Full.step(batt(390), false), Full);
++}
++
+ impl ThermalTier {
+-    fn raw_for(sample: ThermalSample, margin: i32) -> Self {
++    fn raw_for(sample: ThermalSample, margin: i32, s25: bool) -> Self {
+         let case = sample.case_deci_c.unwrap_or(i32::MIN / 2);
+         let batt = sample.batt_deci_c.unwrap_or(i32::MIN / 2);
++        if s25 {
++            // Either sensor can lead during charging. Do not mask the KGSL limit.
++            if sample.case_deci_c.is_none() && sample.batt_deci_c.is_none() {
++                return Self::Critical;
++            }
++            let temp = case.max(batt);
++            return if temp >= 440 - margin {
++                Self::Critical
++            } else if temp >= 420 - margin {
++                Self::Hot
++            } else if temp >= 390 - margin {
++                Self::Warm
++            } else {
++                Self::Full
++            };
++        }
+         if case >= CASE_CRIT_DECI_C - margin || batt >= BATT_CRIT_DECI_C - margin {
+             Self::Critical
+         } else if case >= CASE_HOT_DECI_C - margin || batt >= BATT_HOT_DECI_C - margin {
+@@ -113,14 +142,14 @@ impl ThermalTier {
+         }
+     }
+ 
+-    fn step(self, sample: ThermalSample) -> Self {
+-        let up = Self::raw_for(sample, 0);
++    fn step(self, sample: ThermalSample, s25: bool) -> Self {
++        let up = Self::raw_for(sample, 0, s25);
+         if up > self {
+             return up;
+         }
+         if up < self {
+             // Only step down once temperatures are at least 2.0 C below the current tier's threshold.
+-            let cool = Self::raw_for(sample, THERMAL_HYSTERESIS_DECI_C);
++            let cool = Self::raw_for(sample, THERMAL_HYSTERESIS_DECI_C, s25);
+             if cool < self {
+                 return cool;
+             }
+@@ -322,6 +351,7 @@ struct State {
+ type DisplayPowerHook = Box<dyn Fn(bool) + Send + Sync>;
+ 
+ struct Inner {
++    s25: bool,
+     floors: FloorProfile,
+     hold_ns: u64,
+     async_sysfs: bool,
+@@ -363,7 +393,7 @@ impl Inner {
+             let sample = self.sysfs.thermal_sample();
+             let (prev_applied, needs_restore, prev_tier, new_tier, target_idx) = {
+                 let st = self.state.lock().unwrap_or_else(|e| e.into_inner());
+-                let new_tier = st.thermal_tier.step(sample);
++                let new_tier = st.thermal_tier.step(sample, self.s25);
+                 let target_idx = self.floors.index_for(new_tier, sample.kgsl_thermal_pwrlevel);
+                 (st.applied_idx, st.needs_restore, st.thermal_tier, new_tier, target_idx)
+             };
+@@ -661,7 +691,15 @@ impl Inner {
+     }
+ 
+     fn busy_enough(&self, now_ns: u64, active: bool) -> bool {
+-        let steady = self.state.lock().unwrap_or_else(|e| e.into_inner()).steady(now_ns);
++        let (steady, tier) = {
++            let state = self.state.lock().unwrap_or_else(|e| e.into_inner());
++            (state.steady(now_ns), state.thermal_tier)
++        };
++        // At elevated temperatures let the governor pace sustained frames.
++        // Touch and wake still get short, thermally bounded boosts.
++        if self.s25 && active && tier >= ThermalTier::Hot {
++            return false;
++        }
+         // Boot 31 kept a peak floor at just 14% busy indefinitely. On a continuous
+         // stream let the governor choose the clock, with hysteresis for the higher
+         // busy percentage at lower clocks. Touch and wake always bypass this.
+@@ -670,7 +708,7 @@ impl Inner {
+             (true, false) => 70,
+             _ => BUSY_KEEP_PCT,
+         };
+-        self.sysfs.gpu_busy_pct().map_or(steady && active, |p| p >= threshold)
++        self.sysfs.gpu_busy_pct().map_or(!self.s25 && steady && active, |p| p >= threshold)
+     }
+ 
+     fn watchdog_step(&self, now_ns: u64) -> Option<Option<Duration>> {
+@@ -746,8 +784,9 @@ impl KgslBoost {
+     /// Probes KGSL sysfs and starts the zero-polling watchdog. The GPU floor needs `level` to request a hold (`Hold` or
+     /// `Deadline`) and a writable `min_pwrlevel`; the CPU side ([`UiClamp`]) needs only `CAP_SYS_NICE` (xnuhost keeps
+     /// it) and is off with `IKERNEL_UI_UCLAMP=0`. Returns `None` when neither applies.
+-    pub fn start(level: GpuLevel, anim_hold_ms: u32) -> Option<Arc<Self>> {
++    pub fn start(level: GpuLevel, anim_hold_ms: u32, s25: bool) -> Option<Arc<Self>> {
+         let hold_ms = if anim_hold_ms > 0 { u64::from(anim_hold_ms) } else { DEFAULT_HOLD_MS };
++        let hold_ms = if s25 { hold_ms.min(180) } else { hold_ms };
+         let ui = UiClamp::start();
+         let kgsl = if matches!(level, GpuLevel::Governor) {
+             logi!("ikernel: gpu boost: KGSL floor off (gpu-level=governor)");
+@@ -770,12 +809,12 @@ impl KgslBoost {
+                     if touch_wake_ok { "on" } else { "off" },
+                     if ui.is_some() { "on" } else { "off" }
+                 );
+-                Some(Self::with_floors(floors, hold_ms, Box::new(RealSysfs { touch_wake_ok }), true, ui))
++                Some(Self::with_floors(floors, hold_ms, Box::new(RealSysfs { touch_wake_ok }), true, ui, s25))
+             }
+             None => {
+                 let ui = ui?;
+                 logi!("ikernel: gpu boost: no KGSL floor; ui uclamp on (hold {} ms)", hold_ms);
+-                Some(Self::with_floors(FloorProfile::simple(0, 0), hold_ms, Box::new(NullSysfs), true, Some(ui)))
++                Some(Self::with_floors(FloorProfile::simple(0, 0), hold_ms, Box::new(NullSysfs), true, Some(ui), s25))
+             }
+         }
+     }
+@@ -789,7 +828,7 @@ impl KgslBoost {
+         spawn_watchdog: bool,
+         ui: Option<UiClamp>,
+     ) -> Arc<Self> {
+-        Self::with_floors(FloorProfile::simple(orig_idx, boost_idx), hold_ms, sysfs, spawn_watchdog, ui)
++        Self::with_floors(FloorProfile::simple(orig_idx, boost_idx), hold_ms, sysfs, spawn_watchdog, ui, false)
+     }
+ 
+     fn with_floors(
+@@ -798,8 +837,10 @@ impl KgslBoost {
+         sysfs: Box<dyn Sysfs>,
+         spawn_watchdog: bool,
+         ui: Option<UiClamp>,
++        s25: bool,
+     ) -> Arc<Self> {
+         let inner = Arc::new(Inner {
++            s25,
+             floors,
+             hold_ns: hold_ms.saturating_mul(1_000_000),
+             async_sysfs: spawn_watchdog,
+@@ -1110,20 +1151,7 @@ fn parse_stat_ppid(stat: &str) -> Option<i32> {
+     parse_stat_comm_ppid(stat).map(|(_, ppid)| ppid)
+ }
+ 
+-/// Every process below `root` in a (pid, ppid) list, `root` itself left out.
+-fn descendants(root: i32, procs: &[(i32, i32)]) -> Vec<i32> {
+-    let mut out = Vec::new();
+-    let mut frontier = vec![root];
+-    while let Some(parent) = frontier.pop() {
+-        for &(pid, ppid) in procs {
+-            if ppid == parent && pid != root && !out.contains(&pid) {
+-                out.push(pid);
+-                frontier.push(pid);
+-            }
+-        }
+-    }
+-    out
+-}
++use super::supervisor::descendants;
+ 
+ /// Where UiClamp reads and sets threads (the kernel, or a test's).
+ trait SchedOps: Send + Sync {
+@@ -1162,14 +1190,14 @@ impl KernelSched {
+             return c.1.clone();
+         }
+         let mut procs = Vec::new();
+-        let mut comms = Vec::new();
++        let mut comms = std::collections::HashMap::new();
+         if let Ok(dir) = std::fs::read_dir("/proc") {
+             for e in dir.flatten() {
+                 let Some(pid) = e.file_name().to_str().and_then(|s| s.parse::<i32>().ok()) else { continue };
+                 if let Ok(stat) = xh_core::fs::read_bytes(format!("/proc/{pid}/stat"), 512) {
+                     if let Some((comm, ppid)) = parse_stat_comm_ppid(&String::from_utf8_lossy(&stat)) {
+                         procs.push((pid, ppid));
+-                        comms.push((pid, comm));
++                        comms.insert(pid, comm);
+                     }
+                 }
+             }
+@@ -1178,7 +1206,7 @@ impl KernelSched {
+         let tagged: Vec<(i32, String)> = desc
+             .into_iter()
+             .map(|pid| {
+-                let comm = comms.iter().find(|(p, _)| *p == pid).map(|(_, s)| s.clone()).unwrap_or_default();
++                let comm = comms.remove(&pid).unwrap_or_default();
+                 (pid, comm)
+             })
+             .collect();
+@@ -2231,6 +2259,7 @@ mod tests {
+             Box::new(ThermalMockSysfs { writes: writes.clone(), busy: busy.clone(), thermal: thermal.clone() }),
+             false,
+             None,
++            false,
+         );
+ 
+         // Cool: full peak floor idx 0 (1000 MHz).
+diff --git a/runtime/xnuhost/src/ikernel_host/run.rs b/runtime/xnuhost/src/ikernel_host/run.rs
+index 7faa3676..880e6a09 100644
+--- a/runtime/xnuhost/src/ikernel_host/run.rs
++++ b/runtime/xnuhost/src/ikernel_host/run.rs
+@@ -306,8 +306,19 @@ fn baseband_enabled(config: &Config, env_requested: bool) -> bool {
+         && (config.native_cellular_request() == Some(true) || env_requested)
+ }
+ 
++fn matched_s25(profile: &str, facts: &onebridges::hw::HostFacts) -> bool {
++    let prefix = match (profile, facts.device.as_str()) {
++        ("galaxy-s25", "pa1q") => "SM-S931",
++        ("galaxy-s25-plus", "pa2q") => "SM-S936",
++        ("galaxy-s25-ultra", "pa3q") => "SM-S938",
++        _ => return false,
++    };
++    facts.soc_model.eq_ignore_ascii_case("SM8750")
++        && facts.model.get(..prefix.len()).is_some_and(|id| id.eq_ignore_ascii_case(prefix))
++}
++
+ fn s25_pdn_allowed(profile: &str, facts: &onebridges::hw::HostFacts, enabled: bool, simulated: bool) -> bool {
+-    enabled && !simulated && profile == "galaxy-s25-ultra" && crate::session::native_cellular_host(profile, facts)
++    enabled && !simulated && matched_s25(profile, facts)
+ }
+ 
+ fn sensor_hub_options(config: &Config) -> Option<onebridges::sensors::Options> {
+@@ -399,7 +410,8 @@ pub fn main(config: &Config) -> i32 {
+     }
+     let host_root = if config.host_root.is_empty() { "/" } else { &config.host_root };
+     let facts = host_read(&config.host_props, &config.host_root).unwrap_or_default();
+-    let s25_ultra = onebridges::thermal::is_s25_ultra(&facts);
++    let s25_family = onebridges::thermal::is_s25_ultra(&facts)
++        || config.host.as_ref().is_some_and(|host| matched_s25(host.0.name, &facts));
+     let model = facts.model;
+     let ultra = [("SM-S928", "Galaxy S24 Ultra"), ("SM-S938", "Galaxy S25 Ultra"), ("SM-S948", "Galaxy S26 Ultra")];
+     let device = ultra
+@@ -471,7 +483,7 @@ pub fn main(config: &Config) -> i32 {
+         torch_socket: s.torch_socket(),
+         torch_mode: TorchMode::select(&model, &std::env::var("ONEIOS_TORCH_BACKEND").unwrap_or_default()),
+         s24_ultra: model.starts_with("SM-S928"),
+-        s25_ultra,
++        s25_family,
+         touch_wake: super::touch::WakePolicy::for_host(
+             config.touch_wake_gesture && super::touch::wake_gesture_policy_from_env(),
+             &model,
+@@ -719,13 +731,27 @@ mod tests {
+     use super::*;
+ 
+     #[test]
+-    fn host_pdn_is_exclusive_to_a_matched_native_s25_ultra() {
++    fn host_pdn_is_exclusive_to_a_matched_native_s25_family() {
+         let mut facts = onebridges::hw::HostFacts {
+             model: "SM-S938B".into(),
+             device: "pa3q".into(),
+             soc_model: "SM8750".into(),
+             ..Default::default()
+         };
++        for (profile, model, board) in [
++            ("galaxy-s25", "SM-S931B", "pa1q"),
++            ("galaxy-s25-plus", "SM-S936B", "pa2q"),
++        ] {
++            let mut phone = onebridges::hw::HostFacts {
++                model: model.into(), device: board.into(), soc_model: "SM8750".into(), ..Default::default()
++            };
++            assert!(s25_pdn_allowed(profile, &phone, true, false));
++            assert!(!s25_pdn_allowed(profile, &phone, false, false));
++            assert!(!s25_pdn_allowed(profile, &phone, true, true));
++            assert!(!s25_pdn_allowed("galaxy-s25-ultra", &phone, true, false));
++            phone.soc_model = "SM8650".into();
++            assert!(!s25_pdn_allowed(profile, &phone, true, false));
++        }
+         let profile = "galaxy-s25-ultra";
+         assert!(s25_pdn_allowed(profile, &facts, true, false));
+         assert!(!s25_pdn_allowed(profile, &facts, false, false));
+diff --git a/runtime/xnuhost/src/ikernel_host/supervisor.rs b/runtime/xnuhost/src/ikernel_host/supervisor.rs
+index 9366e747..6036083e 100644
+--- a/runtime/xnuhost/src/ikernel_host/supervisor.rs
++++ b/runtime/xnuhost/src/ikernel_host/supervisor.rs
+@@ -401,11 +401,18 @@ pub fn wait(
+ 
+ /// The pids whose parent chain leads to `root` (from a /proc listing: pid -> ppid).
+ pub fn descendants(root: libc::pid_t, parents: &[(libc::pid_t, libc::pid_t)]) -> Vec<libc::pid_t> {
++    // Both scheduler loops sample /proc. Index each edge once, including
++    // malformed snapshots with duplicate PIDs or cycles during reparenting.
++    let mut children = std::collections::HashMap::<_, Vec<_>>::new();
++    for &(pid, ppid) in parents {
++        children.entry(ppid).or_default().push(pid);
++    }
++    let mut seen = std::collections::HashSet::from([root]);
+     let mut out = Vec::new();
+     let mut frontier = vec![root];
+     while let Some(p) = frontier.pop() {
+-        for &(pid, ppid) in parents {
+-            if ppid == p && pid != root && !out.contains(&pid) {
++        for pid in children.remove(&p).unwrap_or_default() {
++            if seen.insert(pid) {
+                 out.push(pid);
+                 frontier.push(pid);
+             }
+@@ -513,6 +520,7 @@ mod tests {
+         d.sort();
+         assert_eq!(d, [11, 12, 13, 14]);
+         assert!(descendants(99, &t).is_empty());
++        assert_eq!(descendants(1, &[(2, 1), (2, 1), (3, 2), (1, 3), (4, 4)]), vec![2, 3]);
+     }
+ 
+     #[test]
+diff --git a/runtime/xnuhost/src/ikernel_host/thermal_link.rs b/runtime/xnuhost/src/ikernel_host/thermal_link.rs
+index c8461e40..3fa0c286 100644
+--- a/runtime/xnuhost/src/ikernel_host/thermal_link.rs
++++ b/runtime/xnuhost/src/ikernel_host/thermal_link.rs
+@@ -366,19 +366,7 @@ fn parse_stat_comm_ppid(stat: &str) -> Option<(String, i32)> {
+     Some((comm, ppid))
+ }
+ 
+-fn descendants(root: i32, procs: &[(i32, i32)]) -> Vec<i32> {
+-    let mut out = Vec::new();
+-    let mut frontier = vec![root];
+-    while let Some(parent) = frontier.pop() {
+-        for &(pid, ppid) in procs {
+-            if ppid == parent && pid != root && !out.contains(&pid) {
+-                out.push(pid);
+-                frontier.push(pid);
+-            }
+-        }
+-    }
+-    out
+-}
++use super::supervisor::descendants;
+ 
+ struct KernelBgSched {
+     root: i32,
+@@ -395,14 +383,14 @@ impl KernelBgSched {
+ 
+     fn descendant_procs(&self) -> Vec<(i32, String)> {
+         let mut procs = Vec::new();
+-        let mut comms = Vec::new();
++        let mut comms = std::collections::HashMap::new();
+         if let Ok(dir) = std::fs::read_dir("/proc") {
+             for e in dir.flatten() {
+                 let Some(pid) = e.file_name().to_str().and_then(|s| s.parse::<i32>().ok()) else { continue };
+                 if let Ok(stat) = xh_core::fs::read_bytes(format!("/proc/{pid}/stat"), 512) {
+                     if let Some((comm, ppid)) = parse_stat_comm_ppid(&String::from_utf8_lossy(&stat)) {
+                         procs.push((pid, ppid));
+-                        comms.push((pid, comm));
++                        comms.insert(pid, comm);
+                     }
+                 }
+             }
+@@ -410,7 +398,7 @@ impl KernelBgSched {
+         descendants(self.root, &procs)
+             .into_iter()
+             .map(|pid| {
+-                let comm = comms.iter().find(|(p, _)| *p == pid).map(|(_, s)| s.clone()).unwrap_or_default();
++                let comm = comms.remove(&pid).unwrap_or_default();
+                 (pid, comm)
+             })
+             .collect()
+@@ -459,13 +447,14 @@ struct BgBackoffState {
+     // Hundreds to thousands of TIDs. Each refresh checks every guest thread.
+     applied: HashMap<i32, BgCeiling>,
+     active_ceiling: u32,
++    s25_pressure: u8,
+     last_scan_ns: u64,
+     disabled: bool,
+ }
+ 
+ impl Default for BgBackoffState {
+     fn default() -> Self {
+-        Self { applied: HashMap::new(), active_ceiling: UCLAMP_MAX_UNBOUNDED, last_scan_ns: 0, disabled: false }
++        Self { applied: HashMap::new(), active_ceiling: UCLAMP_MAX_UNBOUNDED, s25_pressure: 0, last_scan_ns: 0, disabled: false }
+     }
+ }
+ 
+@@ -516,14 +505,32 @@ impl BgThermalBackoff {
+     }
+ 
+     fn s25_sample(&self, state: &ThermalState, now_ns: u64) {
+-        if state.soc_level >= onebridges::thermal::HEAVY {
+-            // Use the existing strongest *background* ceiling as soon as
+-            // the SoC rule raises pressure. Keep the actual level for iOS,
+-            // logs and the control report. The rule owns recovery hysteresis.
+-            self.apply(state.level, BG_BACKOFF_TRAPPING_UCLAMP_MAX, now_ns, S25_SOC_REFRESH_NS);
+-        } else {
+-            self.update(state.level, now_ns);
+-        }
++        // A junction spike precedes the case warming. Act only on eligible
++        // background work. Leave the guest's pressure report and kernel trips alone.
++        let pressure = {
++            let mut st = self.st.lock().unwrap_or_else(|e| e.into_inner());
++            let soc = state.raw.soc;
++            let batt = state.raw.battery;
++            let hot = st.s25_pressure == 2;
++            let warm = st.s25_pressure != 0;
++            st.s25_pressure = if state.soc_level >= onebridges::thermal::HEAVY
++                || (soc != UNKNOWN && soc >= if hot { 850 } else { 900 })
++                || (batt != UNKNOWN && batt >= if hot { 420 } else { 440 }) {
++                2
++            } else if (soc != UNKNOWN && soc >= if warm { 750 } else { 800 })
++                || (batt != UNKNOWN && batt >= if warm { 390 } else { 410 }) {
++                1
++            } else {
++                0
++            };
++            st.s25_pressure
++        };
++        let ceiling = match pressure {
++            2 => BG_BACKOFF_TRAPPING_UCLAMP_MAX,
++            1 => thermal_bg_uclamp_max(onebridges::thermal::MODERATE),
++            _ => UCLAMP_MAX_UNBOUNDED,
++        };
++        self.apply(state.level, ceiling.min(thermal_bg_uclamp_max(state.level)), now_ns, S25_SOC_REFRESH_NS);
+     }
+ 
+     fn apply(&self, level: u32, ceiling: u32, now_ns: u64, refresh_ns: u64) {
+@@ -603,8 +610,8 @@ impl BgThermalBackoff {
+ pub struct ThermalConfig {
+     /// Use the surface and cell sensors for the guest enclosure alert on SM-S928.
+     pub case_first: bool,
+-    /// Model or board identifies a Galaxy S25 Ultra.
+-    pub s25_ultra: bool,
++    /// S25 family fast SoC pressure sampling.
++    pub s25_family: bool,
+     /// Optional status file (e.g. `<scratch>/thermal.level`) updated with Apple's thermal pressure level (`0..50`).
+     pub pressure_file: Option<String>,
+     /// Optional guest-visible mirror inside `<ikernel-root>` (e.g. `private/var/oneios/run/thermal.level`).
+@@ -627,7 +634,7 @@ impl Default for ThermalConfig {
+     fn default() -> Self {
+         Self {
+             case_first: false,
+-            s25_ultra: false,
++            s25_family: false,
+             pressure_file: None,
+             guest_pressure_file: None,
+             emit_als_wire: true,
+@@ -643,7 +650,7 @@ impl ThermalConfig {
+     /// Preserve explicit thresholds and the wall-clock duration of a custom
+     /// multi-sample window. A disabled backoff needs no extra sensor reads.
+     fn fast_soc(&self) -> bool {
+-        self.s25_ultra
++        self.s25_family
+             && self.bg_backoff
+             && std::env::var_os("ONEIOS_THERMAL_BG_CAP").is_none_or(|v| v != "0")
+             && ["ONEIOS_THERMAL_SOC", "ONEIOS_THERMAL_SOC_SAMPLES", "ONEIOS_THERMAL_SOC_TRIPS"]
+@@ -991,7 +998,7 @@ mod tests {
+             true,
+             ThermalConfig {
+                 case_first: true,
+-                s25_ultra: false,
++                s25_family: false,
+                 pressure_file: Some(pressure_file.clone()),
+                 guest_pressure_file: None,
+                 emit_als_wire: true,
+@@ -1301,9 +1308,16 @@ mod tests {
+         let hot = sample(1038, Some(&cool));
+         let peak = sample(1054, Some(&hot));
+         let held = sample(1031, Some(&peak));
+-        let recovered = sample(892, Some(&held));
++        let recovered = sample(730, Some(&held));
+         assert_eq!((hot.level, peak.level, held.level, recovered.level), (HEAVY, TRAPPING, TRAPPING, NOMINAL));
+         backoff.s25_sample(&cool, 1);
++        let warm = sample(810, Some(&cool));
++        backoff.s25_sample(&warm, 1_000_000_000);
++        let reduced = ops.util_max_of(101);
++        assert!(reduced < 1024 && reduced > 192);
++        assert_eq!(ops.util_max_of(102), 1024);
++        backoff.s25_sample(&sample(770, Some(&warm)), 2_000_000_000);
++        assert_eq!(ops.util_max_of(101), reduced);
+         backoff.s25_sample(&hot, 5_000_000_000);
+         assert_eq!(ops.util_max_of(101), 192);
+         assert_eq!(ops.util_max_of(102), 1024);
+@@ -1313,7 +1327,7 @@ mod tests {
+         backoff.s25_sample(&peak, 10_000_000_000);
+         assert_eq!(ops.util_max_of(103), 192);
+         backoff.s25_sample(&held, 15_000_000_000);
+-        assert_eq!(*ops.set_calls.lock().unwrap(), [(101, 192), (103, 192)]);
++        assert_eq!(*ops.set_calls.lock().unwrap(), [(101, reduced), (101, 192), (103, 192)]);
+         backoff.s25_sample(&recovered, 20_000_000_000);
+         assert_eq!(ops.util_max_of(101), 1024);
+         assert_eq!(ops.util_max_of(103), 1024);
+diff --git a/runtime/xnuhost/src/session/bridges.rs b/runtime/xnuhost/src/session/bridges.rs
+index ae75224b..db242197 100644
+--- a/runtime/xnuhost/src/session/bridges.rs
++++ b/runtime/xnuhost/src/session/bridges.rs
+@@ -180,6 +180,28 @@ fn cpufreq_apply(vcpu: usize, util: u32) {
+ /// thermal-cap-uclamp-max (0: off, the default): the thermal step's uclamp.max ceiling in place of fewer cores
+ /// ([`set_thermal_ceiling`]; `cpu::THERMAL_UCLAMP_MAX` says why).
+ static THERMAL_CEILING: AtomicU32 = AtomicU32::new(0);
++static THERMAL_PROGRESSIVE: AtomicBool = AtomicBool::new(false);
++
++/// Only an opted-in device uses intermediate ceilings. Keep every vCPU on its
++/// assigned host core; reducing the core mask can stall a vCPU holding an XNU lock.
++fn thermal_progressive_ceiling(cap: u32, final_ceiling: u32, enabled: bool) -> Option<u32> {
++    if final_ceiling == 0 || final_ceiling >= 1024 {
++        return None;
++    }
++    if !enabled {
++        return cpu::thermal_ceiling(cap, final_ceiling);
++    }
++    Some(
++        match cap {
++            0 => 1024,
++            1 => 768,
++            2 => 640,
++            3 => 448,
++            _ => final_ceiling,
++        }
++        .max(final_ceiling),
++    )
++}
+ 
+ /// Sets thermal-cap-uclamp-max's ceiling (1..=1023; 0 off) before the thermal bridge opens: the config key's value, or
+ /// else `ONEIOS_THERMAL_CAP_UCLAMP_MAX` from xnuhost's environment.
+@@ -193,7 +215,9 @@ pub fn set_thermal_ceiling(ceiling: u32) {
+ fn thermal_step(state: &thermal::State) {
+     let Some(p) = PLACEMENT.get() else { return };
+     let Some(host) = &p.host else { return };
+-    if let Some(hi) = cpu::thermal_ceiling(state.cap, THERMAL_CEILING.load(Relaxed)) {
++    if let Some(hi) =
++        thermal_progressive_ceiling(state.cap, THERMAL_CEILING.load(Relaxed), THERMAL_PROGRESSIVE.load(Relaxed))
++    {
+         // thermal-cap-uclamp-max (opt-in): every vCPU keeps its cores (the plan is not narrowed, no thread is moved);
+         // the step sets uclamp.max (and lowers uclamp.min <= hi atomically so Linux never rejects with EINVAL) on
+         // every vCPU thread now and on each iOS thread at its next release (cpu::THERMAL_UCLAMP_MAX, task.rs
+@@ -1032,6 +1056,13 @@ impl Bridges {
+             std::env::var("ONEIOS_THERMAL_CAP_UCLAMP_MAX").ok().map_or(0, |text| cpu::parse_thermal_ceiling(&text))
+         });
+         set_thermal_ceiling(ceiling);
++        topts.progressive_cap = !topts.cap_off
++            && (1..1024).contains(&ceiling)
++            && std::env::var("ONEIOS_THERMAL_PROGRESSIVE").is_ok_and(|v| v == "1");
++        THERMAL_PROGRESSIVE.store(topts.progressive_cap, Relaxed);
++        if topts.progressive_cap {
++            logi!("thermal: graduated S25+ uclamp.max at case 42/44/46/47 C: 768/640/448/{}", ceiling);
++        }
+         if ceiling != 0 && !topts.cap_off {
+             logi!(
+                 "thermal: the step keeps every core and sets uclamp.max {} on the vCPUs and the iOS threads instead \
+@@ -1531,7 +1562,7 @@ pub fn request_shutdown() -> bool {
+ #[cfg(test)]
+ mod tests {
+     use super::{
+-        clamp_for_own_uclamp, motion_interval_ns, resolve_oslog_path_from, vcpu_ceiling_setattr, widen,
++        clamp_for_own_uclamp, motion_interval_ns, resolve_oslog_path_from, thermal_progressive_ceiling, vcpu_ceiling_setattr, widen,
+         SCHED_FLAG_UCLAMP_BOTH, SCHED_FLAG_UCLAMP_MAX,
+     };
+     use crate::cpu;
+@@ -1613,6 +1644,13 @@ mod tests {
+ 
+     #[test]
+     fn thermal_ceiling_uclamp_helpers() {
++        assert_eq!(thermal_progressive_ceiling(0, 320, true), Some(1024));
++        assert_eq!(thermal_progressive_ceiling(1, 320, true), Some(768));
++        assert_eq!(thermal_progressive_ceiling(2, 320, true), Some(640));
++        assert_eq!(thermal_progressive_ceiling(3, 320, true), Some(448));
++        assert_eq!(thermal_progressive_ceiling(4, 320, true), Some(320));
++        assert_eq!(thermal_progressive_ceiling(2, 320, false), Some(320));
++        assert_eq!(thermal_progressive_ceiling(4, 0, true), None);
+         // Uncapped (1024): requested floors pass through unchanged.
+         assert_eq!(clamp_for_own_uclamp(0, 1024), 0);
+         assert_eq!(clamp_for_own_uclamp(897, 1024), 897);
+diff --git a/tools/oneios-tool/crates/oneios-fwprep/src/data.rs b/tools/oneios-tool/crates/oneios-fwprep/src/data.rs
+index 9773a247..a09ba5f4 100644
+--- a/tools/oneios-tool/crates/oneios-fwprep/src/data.rs
++++ b/tools/oneios-tool/crates/oneios-fwprep/src/data.rs
+@@ -422,10 +422,50 @@ pub fn clear_dont_lock_ever(v: &Path) -> Result<()> {
+     write_file_atomic_with_xattrs(&path, &data, if mode == 0 { 0o644 } else { mode }, &xattrs)
+ }
+ 
++/// Change only the board's never-sleep options, leaving other user settings
++/// and the existing binary/XML format alone. None means no write is needed.
++pub fn phone_lock_prefs(raw: &[u8], managed: bool) -> Result<Option<Vec<u8>>> {
++    let mut map = unmarshal(raw)?.into_dictionary().ok_or_else(|| errorf!("SpringBoard preferences: not a dictionary"))?;
++    let mut changed = map.remove("SBDontLockEver").is_some();
++    if !managed {
++        for key in ["SBDisableAutoDim", "SBDontDimOrLockOnAC", "SBDisableIdleSleep"] {
++            if map.get(key).and_then(Value::as_boolean) == Some(true) {
++                map.remove(key);
++                changed = true;
++            }
++        }
++        if map.get("SBMinimumLockscreenIdleTime") == Some(&int(2_147_483_647)) {
++            map.remove("SBMinimumLockscreenIdleTime");
++            changed = true;
++        }
++    }
++    if !changed {
++        return Ok(None);
++    }
++    let val = Value::Dictionary(map);
++    Ok(Some(if raw.starts_with(b"bplist") { marshal_binary(&val)? } else { marshal_xml(&val)? }))
++}
++
++#[test]
++fn s25_lock_migration_preserves_user_prefs() {
++    let original = dict([("SBDisableIdleSleep", b(true)), ("SBDontLockEver", b(true)),
++        ("SBMinimumLockscreenIdleTime", int(30)), ("SBEnableAlwaysOn", b(true))]);
++    for raw in [marshal_binary(&original).unwrap(), marshal_xml(&original).unwrap()] {
++        let out = phone_lock_prefs(&raw, false).unwrap().unwrap();
++        assert_eq!(out.starts_with(b"bplist"), raw.starts_with(b"bplist"));
++        let doc = unmarshal(&out).unwrap().into_dictionary().unwrap();
++        assert!(!doc.contains_key("SBDisableIdleSleep") && !doc.contains_key("SBDontLockEver"));
++        assert_eq!(doc.get("SBEnableAlwaysOn"), Some(&b(true)));
++        assert_eq!(doc.get("SBMinimumLockscreenIdleTime"), Some(&int(30)));
++        assert!(phone_lock_prefs(&out, false).unwrap().is_none());
++    }
++    assert!(phone_lock_prefs(b"bad plist", false).is_err());
++}
++
+ /// Ported hosted OneiOS `userland/config/prefs.toml` preferences for iPhone18,2 (24B156):
+ /// prevents 10 s `0x8BADF00D` watchdog kills on PosterBoard/SpringBoard/Preferences extensions, prevents
+ /// the `AFDictationConnection` 105% CPU keyboard spin loop when `assistantd` is disabled,
+-/// disables mini-buddy prompts, enables Always-On Display defaults, clears `SBDontLockEver` so Power Button
++/// disables mini-buddy prompts, defaults Always-On Display to off, clears `SBDontLockEver` so Power Button
+ /// lock/wake works, and keeps the display from auto-dimming/idle-sleeping unattended.
+ pub fn apply_hosted_ios_prefs(v: &Path) -> Result<()> {
+     apply_hosted_ios_prefs_inner(v, true)
+@@ -476,10 +516,10 @@ fn apply_hosted_ios_prefs_inner(v: &Path, clear_lock: bool) -> Result<()> {
+             ("FBLaunchWatchdogExceptions", poster_exceptions.clone()),
+             ("MCForceShowCloudConfigurationUI", b(false)),
+             ("FBLaunchWatchdogScale", Value::Real(4.0)),
+-            ("SBDisableAutoDim", b(true)),
+-            ("SBDontDimOrLockOnAC", b(true)),
+-            ("SBDisableIdleSleep", b(true)),
+-            ("SBMinimumLockscreenIdleTime", int(2_147_483_647)),
++            ("SBDisableAutoDim", b(false)),
++            ("SBDontDimOrLockOnAC", b(false)),
++            ("SBDisableIdleSleep", b(false)),
++            ("SBMinimumLockscreenIdleTime", int(15)),
+         ],
+     )?;
+     // Seed Always-On Display preferences only when absent so explicit user toggles in
+@@ -487,7 +527,7 @@ fn apply_hosted_ios_prefs_inner(v: &Path, clear_lock: bool) -> Result<()> {
+     merge_plist_defaults(
+         prefs.join("com.apple.springboard.plist"),
+         &[
+-            ("SBEnableAlwaysOn", b(true)),
++            ("SBEnableAlwaysOn", b(false)),
+             ("SBShowWallpaperInAlwaysOn", b(true)),
+             ("SBShowNotificationsInAlwaysOn", b(true)),
+         ],
+@@ -1349,7 +1389,7 @@ mod tests {
+     }
+ 
+     #[test]
+-    fn test_apply_hosted_ios_prefs_enables_aod_clears_dont_lock_ever_and_protects_preferences() {
++    fn test_apply_hosted_ios_prefs_defaults_aod_off_clears_dont_lock_ever_and_protects_preferences() {
+         let dir = TempDir::new();
+         let v = dir.path().join("private/var");
+         let managed = v.join("Managed Preferences/mobile");
+@@ -1371,7 +1411,7 @@ mod tests {
+         let sb =
+             unmarshal(&fs::read(v.join("mobile/Library/Preferences/com.apple.springboard.plist")).unwrap()).unwrap();
+         let sbd = sb.as_dictionary().unwrap();
+-        assert_eq!(sbd.get("SBEnableAlwaysOn").and_then(Value::as_boolean), Some(true));
++        assert_eq!(sbd.get("SBEnableAlwaysOn").and_then(Value::as_boolean), Some(false));
+         assert_eq!(sbd.get("SBShowWallpaperInAlwaysOn").and_then(Value::as_boolean), Some(true));
+         assert_eq!(sbd.get("SBShowNotificationsInAlwaysOn").and_then(Value::as_boolean), Some(true));
+         let exc = sbd.get("FBLaunchWatchdogExceptions").and_then(Value::as_dictionary).unwrap();
+diff --git a/tools/oneios-tool/crates/oneios-imagebuild/src/lib.rs b/tools/oneios-tool/crates/oneios-imagebuild/src/lib.rs
+index ac419220..5daf647c 100644
+--- a/tools/oneios-tool/crates/oneios-imagebuild/src/lib.rs
++++ b/tools/oneios-tool/crates/oneios-imagebuild/src/lib.rs
+@@ -1217,7 +1217,31 @@ fn build_with_kits(args: &Args, space: Space, kits: &ImageKits, host: &host::Opt
+     between()?;
+     let total: u64 = set_files(&set)?.iter().map(|(_, m)| m.len()).sum();
+     job::begin("verify", "bytes", total);
+-    let said = oneios_image::verify_set(&set_s, false).map_err(|e| match job::stop_reason() {
++    // Hashing counts bytes, but the final APFS compressed-file scan can run for
++    // minutes without reading a counted byte. Keep the manager's silence
++    // watchdog informed without pretending that verification has advanced.
++    let verified = std::thread::scope(|scope| {
++        let running = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
++        let heartbeat = job::listening().then(|| {
++            let running = std::sync::Arc::clone(&running);
++            scope.spawn(move || {
++                while running.load(std::sync::atomic::Ordering::Acquire) {
++                    std::thread::park_timeout(std::time::Duration::from_secs(20));
++                    if running.load(std::sync::atomic::Ordering::Acquire) {
++                        job::event("heartbeat", &[]);
++                    }
++                }
++            })
++        });
++        let result = oneios_image::verify_set(&set_s, false);
++        running.store(false, std::sync::atomic::Ordering::Release);
++        if let Some(thread) = heartbeat {
++            thread.thread().unpark();
++            let _ = thread.join();
++        }
++        result
++    });
++    let said = verified.map_err(|e| match job::stop_reason() {
+         Some(stop) => Stop::Stopped(stop),
+         None => refused("mismatch", e.to_string()),
+     })?;
+diff --git a/tools/oneios-tool/crates/oneios-phone/src/ikernel/prepare_v54/guest.rs b/tools/oneios-tool/crates/oneios-phone/src/ikernel/prepare_v54/guest.rs
+index cfcaceb8..ac71ca52 100644
+--- a/tools/oneios-tool/crates/oneios-phone/src/ikernel/prepare_v54/guest.rs
++++ b/tools/oneios-tool/crates/oneios-phone/src/ikernel/prepare_v54/guest.rs
+@@ -23,6 +23,9 @@ const LAUNCHD: &str = "System/Library/xpc/launchd.plist";
+ const STOCK: &str = "System/Library/xpc/launchd.plist.orig";
+ const DISABLED: &str = "private/var/db/com.apple.xpc.launchd/disabled.plist";
+ const CAM: &str = "System/Library/PrivateFrameworks/CMCapture.framework/V54/AVCaptureSession.plist";
++const MOBILE_SB: &str = "private/var/mobile/Library/Preferences/com.apple.springboard.plist";
++const MANAGED_SB: &str = oneios_fwprep::data::SPRINGBOARD_MANAGED_REL_PATH;
++
+ const CAM_ORIG: &str =
+     "System/Library/PrivateFrameworks/CMCapture.framework/V54/AVCaptureSession.plist.idroid-original";
+ const REGISTRY: &str = "System/Library/Caches/idroid/registry.bin";
+@@ -98,6 +101,8 @@ impl Payload {
+         let sums = stage.join("runtime.sha256");
+         regular(&sums)?;
+         let mut stamp = oneios_common::sha256_file(sums)?.1;
++        // Also invalidate a pre-migration stamp when the user turns cellular off.
++        stamp.push_str(if sync_native_cellular(config)? { ":s25-v1-cell" } else { ":s25-v1-wifi" });
+         if !super::super::session_flag(config, "ikernel-home-grid", true)? {
+             stamp.push_str(":stock-grid");
+         }
+@@ -292,6 +297,26 @@ impl Payload {
+         }
+         camera::default_camera_encoding(&tmp).map_err(|e| anyhow::anyhow!("{e}"))?;
+         let model = android_model()?;
++        let s25 = is_s25(&model);
++        if s25 {
++            for rel in [MOBILE_SB, MANAGED_SB] {
++                let src = root.join(rel);
++                if optional(&src)?.is_none() {
++                    continue;
++                }
++                regular(&src)?;
++                match oneios_fwprep::data::phone_lock_prefs(&fs::read(&src)?, rel == MANAGED_SB) {
++                    Ok(Some(bytes)) => {
++                        let dst = tmp.join(rel);
++                        fs::create_dir_all(dst.parent().unwrap())?;
++                        fs::write(dst, bytes)?;
++                        updates.push((rel, 0o600));
++                    }
++                    Ok(None) => {}
++                    Err(e) => eprintln!("iKernel: keeping unreadable SpringBoard preferences ({e})"),
++                }
++            }
++        }
+         if model.starts_with("SM-S948") {
+             camera::disable_s26_smart_framing(&tmp).map_err(|e| anyhow::anyhow!("{e}"))?;
+         }
+@@ -300,6 +325,7 @@ impl Payload {
+         updates.push((REGISTRY, 0o644));
+         // A busy or unavailable camera HAL must not block startup or
+         // substitute another phone's lenses. Leave its saved profile alone.
++        let mut stamp = self.stamp.clone();
+         match prepare_camera(stage, root, &tmp, config) {
+             Ok(()) => {
+                 if tmp.join(CAM_ORIG).is_file() {
+@@ -307,12 +333,18 @@ impl Payload {
+                 }
+                 updates.push((CAM, 0o644));
+             }
+-            Err(e) => eprintln!("iKernel: retaining current camera profile ({e})"),
++            Err(e) => {
++                eprintln!("iKernel: retaining current camera profile ({e})");
++                // One bounded retry on the next boot. Never run a probe loop during startup.
++                if s25 && fs::read_to_string(root.join(STAMP)).unwrap_or_default() != format!("{stamp}:camera-retry") {
++                    stamp.push_str(":camera-retry");
++                }
++            }
+         }
+         updates.push((LAUNCHD, 0o644));
+         updates.extend(companion_registration(root, &tmp, root, &tmp)?);
+         fs::create_dir_all(tmp.join(STAMP).parent().unwrap())?;
+-        fs::write(tmp.join(STAMP), &self.stamp)?;
++        fs::write(tmp.join(STAMP), stamp)?;
+         updates.push((STAMP, 0o600));
+ 
+         oneios_fwprep::data::restore_wallpapers(root)?;
+@@ -406,18 +438,65 @@ pub(super) fn android_model() -> Result<String> {
+     Ok(model.to_owned())
+ }
+ 
+-fn prepare_camera(stage: &Path, root: &Path, tmp: &Path, config: &str) -> Result<()> {
+-    let product = android_model()?;
+-    let model = product.as_str();
++fn is_s25(model: &str) -> bool {
++    ["SM-S931", "SM-S936", "SM-S938"].iter().any(|m| model.starts_with(m))
++}
++
++fn inventory_for(stage: &Path, backend: &str) -> Result<String> {
+     let camctl = stage.join("runtime/bin/camctl");
+     regular(&camctl)?;
+     let inventory = Command::new("/system/bin/toybox")
+-        .args(["timeout", "-k", "1", "12"])
++        .args(["timeout", "-k", "1", "8"])
+         .arg(&camctl)
+-        .args(["--backend", "hal", "inventory"])
++        .args(["--backend", backend, "inventory"])
+         .output()?;
+-    ensure!(inventory.status.success(), "camera HAL inventory unavailable");
+-    let mut records = std::str::from_utf8(&inventory.stdout)?.to_owned();
++    ensure!(inventory.status.success(), "{backend} inventory unavailable");
++    Ok(String::from_utf8(inventory.stdout)?)
++}
++
++fn s25_inventory(model: &str, records: &str) -> Result<()> {
++    camera_lens_map(model, CameraLenses::Auto, Some(records))?;
++    let roles: Vec<_> = records.split_whitespace().filter_map(|v| v.strip_prefix("role=")).collect();
++    for role in ["wide", "front", "ultrawide", "tele3"] {
++        ensure!(roles.contains(&role), "camera inventory missing {role}");
++    }
++    ensure!(!model.starts_with("SM-S938") || roles.contains(&"tele5"), "missing Ultra tele5");
++    Ok(())
++}
++
++#[test]
++fn s25_camera_inventory_checks_physical_lenses() {
++    const WIDE: &str = "oneios-camera-v1 role=wide id_hex=30 parent_hex=- facing=back logical=1 orientation=90 still_w=4080 still_h=3060 min_focus_d=10 equiv35_mm=22 pixel_um=2.4 focal_mm=6.3 aperture=1.7";
++    const FRONT: &str = "oneios-camera-v1 role=front id_hex=31 parent_hex=- facing=front logical=0 orientation=270 still_w=4000 still_h=3000 min_focus_d=5 equiv35_mm=25 pixel_um=1.12 focal_mm=3.3 aperture=2.2";
++    const ULTRA: &str = "oneios-camera-v1 role=ultrawide id_hex=32 parent_hex=- facing=back logical=0 orientation=90 still_w=4000 still_h=3000 min_focus_d=20 equiv35_mm=14 pixel_um=1.4 focal_mm=2.2 aperture=2.2";
++    const TELE3: &str = "oneios-camera-v1 role=tele3 id_hex=36 parent_hex=30 facing=back logical=0 orientation=90 still_w=4000 still_h=3000 min_focus_d=2.5 equiv35_mm=61 pixel_um=1.12 focal_mm=7.9 aperture=2.4";
++    const TELE5: &str = "oneios-camera-v1 role=tele5 id_hex=37 parent_hex=30 facing=back logical=0 orientation=90 still_w=4080 still_h=3060 min_focus_d=1.25 equiv35_mm=113 pixel_um=1.4 focal_mm=18.6 aperture=3.4";
++    let base = [WIDE, FRONT, ULTRA, TELE3].join("\n");
++    assert!(s25_inventory("SM-S936B", &base).is_ok());
++    assert!(s25_inventory("SM-S931B", &base).is_ok());
++    assert!(s25_inventory("SM-S938B", &base).is_err());
++    assert!(s25_inventory("SM-S938B", &format!("{base}\n{TELE5}")).is_ok());
++    assert!(s25_inventory("SM-S936B", &[WIDE, ULTRA, TELE3].join("\n")).is_err());
++}
++
++fn prepare_camera(stage: &Path, root: &Path, tmp: &Path, config: &str) -> Result<()> {
++    let product = android_model()?;
++    let model = product.as_str();
++    let camctl = stage.join("runtime/bin/camctl");
++    regular(&camctl)?;
++    let mut records = if is_s25(model) {
++        let read = |backend: &str| -> Result<String> {
++            let records = inventory_for(stage, backend)?;
++            s25_inventory(model, &records)?;
++            Ok(records)
++        };
++        read("hal").or_else(|e| {
++            eprintln!("iKernel: S25 direct camera inventory failed ({e}), trying Android NDK");
++            read("ndk")
++        })?
++    } else {
++        inventory_for(stage, "hal")?
++    };
+     if super::super::session_flag(config, "ikernel-camera-video-probe", false)? && model.starts_with("SM-S948") {
+         let probe = Command::new("/system/bin/toybox")
+             .args([
+@@ -528,7 +607,7 @@ fn publish_files(
+         let old = if optional(&dst)?.is_some() {
+             regular(&dst)?;
+             let bytes = fs::read(&src)?;
+-            let preserve_mobile = matches!(rel, CAMERA_PREFS | AIRPLAY_PREFS) || ICON_STATES.contains(&rel);
++            let preserve_mobile = matches!(rel, CAMERA_PREFS | AIRPLAY_PREFS | MOBILE_SB | MANAGED_SB) || ICON_STATES.contains(&rel);
+             if fs::read(&dst)? == bytes && (preserve_mobile || fs::metadata(&dst)?.permissions().mode() & 0o777 == mode)
+             {
+                 continue;

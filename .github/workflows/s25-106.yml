@@ -1,0 +1,189 @@
+name: Build S25 OneiOS 0.1.106 and manager
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/s25-106.yml
+      - patches/s25-0.1.106.patch
+      - patches/manager-106-s25.patch
+      - diagnostics/s25-106-policy.sh
+
+permissions:
+  contents: read
+
+jobs:
+  runtime:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      VERSION: 0.1.106-s25balanced1
+      CARGO_INCREMENTAL: '0'
+      CARGO_PROFILE_RELEASE_DEBUG: '0'
+      SETUP_QEMU: '0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: akshaynexus/OneiOS
+          ref: df13d51318ceed12747f1ad2dabfe618416dbd14
+          path: source
+          persist-credentials: false
+      - name: Apply S25 changes and check takeover policy
+        run: |
+          set -euo pipefail
+          git -C source apply --check ../patches/s25-0.1.106.patch
+          git -C source apply ../patches/s25-0.1.106.patch
+          git -C source diff --check
+          sh diagnostics/s25-106-policy.sh source/runtime/scripts/oneios_switch.sh
+          git -C source -c user.name='S25 build' -c user.email='s25-build@users.noreply.github.com' commit -am "S25 thermal, camera, cellular, sleep and scheduling changes"
+          echo "SOURCE_COMMIT=$(git -C source rev-parse HEAD)" >> "$GITHUB_ENV"
+      - name: Set up Android and Rust build tools
+        working-directory: source
+        run: .github/scripts/setup-build.sh
+      - name: Fetch pinned GPU and prelink references
+        working-directory: source
+        run: |
+          set -euo pipefail
+          scripts/setup/get-references.sh virglrenderer XnuPrelink
+          test -f external/virglrenderer/src/drm/drm2kgsl/drm2kgsl_renderer.c
+          test -d external/XnuPrelink/fixtures
+      - name: Run S25 regression tests
+        working-directory: source
+        run: |
+          set -euo pipefail
+          cargo test --locked --manifest-path runtime/Cargo.toml -p onebridges --lib -- hw::test_hw_backend::host_device thermal::tests::rules
+          cargo test --locked --manifest-path runtime/Cargo.toml -p xnuhost --lib -- thermal_ceiling_uclamp_helpers s25_hot_battery s25_soc_burst s25_retries_only host_pdn_is_exclusive torch_camera_preference ikernel_host::camera_link::tests:: ikernel_host::supervisor::tests::descendants
+          cargo test --locked --manifest-path tools/oneios-tool/Cargo.toml -p oneios-fwprep --lib -- s25_lock_migration test_apply_hosted_ios_prefs
+          cargo test --locked --manifest-path tools/oneios-tool/Cargo.toml -p oneios-phone --lib -- s25_camera_inventory
+      - name: Verify the official 0.1.106 iKernel and GPU stack
+        working-directory: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p out/official-106
+          archive=oneios-runtime-0.1.106-arm64.tar.zst
+          gh release download v0.1.106 --repo akshaynexus/OneiOS --pattern "$archive" --dir out
+          echo "b29d4c7f607de7d726db9ddbead744342558f374f0ad8c989619ace445f26945  out/$archive" | sha256sum -c -
+          tar --zstd -xf "out/$archive" -C out/official-106
+          jq -e '.version=="0.1.106" and .git.commit=="df13d51318ceed12747f1ad2dabfe618416dbd14"' out/official-106/runtime.json
+      - name: Stage upstream kernels and matching guest bundles
+        working-directory: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/stage-release-runtime.sh out/ci-release-inputs
+      - name: Build ARM64 host, bridges and phone tool with the native stack
+        working-directory: source
+        run: |
+          set -euo pipefail
+          export IKERNEL_DIR="$PWD/out/official-106"
+          export GUNYAH_BIN="$IKERNEL_DIR/bin/oneios-gunyah"
+          export GUNYAH_HOST_DIR="$IKERNEL_DIR/lib/gunyah"
+          export GUNYAH_LOADERS_DIR="$GUNYAH_HOST_DIR/loaders"
+          export GUNYAH_KERNEL_SEED_DIR="$GUNYAH_HOST_DIR/kernel-seed"
+          tools/oneios-tool/target/release/oneios-tool build package --with-ikernel --with-gunyah "$VERSION"
+      - name: Require the full release payload and check rebuilt binaries
+        working-directory: source
+        run: |
+          set -euo pipefail
+          pkg="out/release/oneios-runtime-$VERSION-arm64.tar.zst"
+          (cd out/release && sha256sum -c "oneios-runtime-$VERSION-arm64.tar.zst.sha256")
+          .github/scripts/check-release-runtime.sh "$pkg" "$VERSION" "$SOURCE_COMMIT"
+          d=$(mktemp -d)
+          tar --zstd -xf "$pkg" -C "$d"
+          while IFS= read -r file; do
+            test -f "$d/$file" || { echo "Missing $file"; exit 1; }
+          done < <(cd out/official-106 && find . -type f)
+          for f in bin/ikernel bin/ikernel-gpuhost bin/libidroid_vulkan.so lib/libreims_vgpu.so lib/libvulkan_freedreno.so lib/guest/reims-graphics.bundle/reims-graphics lib/guest/{,24A446/,24C69/}NativeAdrenoMetal.bundle/NativeAdrenoMetal; do
+            test -s "$d/$f"
+            cmp "$d/$f" "out/official-106/$f"
+          done
+          cmp runtime/scripts/oneios_switch.sh "$d/scripts/oneios_switch.sh"
+          for b in bin/xnuhost bin/gpuctl; do
+            if grep -aFq 'this build has no drm2kgsl' "$d/$b"; then exit 1; fi
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: oneios-runtime-${{ env.VERSION }}
+          path: |
+            source/out/release/oneios-runtime-${{ env.VERSION }}-arm64.tar.zst
+            source/out/release/oneios-runtime-${{ env.VERSION }}-arm64.tar.zst.sha256
+            source/out/release/oneios-runtime-${{ env.VERSION }}.runtime.json
+          if-no-files-found: error
+          retention-days: 14
+
+  manager:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: akshaynexus/OneOS
+          ref: e3dd3ee8b9d2babe7d868c806e769898c12c8d35
+          path: manager
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Apply the side-by-side manager and switch gates
+        run: |
+          set -euo pipefail
+          git -C manager apply --check ../patches/manager-106-s25.patch
+          git -C manager apply ../patches/manager-106-s25.patch
+          git -C manager diff --check
+          for f in app-android/{app/src/full/kotlin/com/fahadali/oneos/session/OneiosApproval,core/model/src/main/kotlin/com/fahadali/oneos/core/model/OneiosApprovalToken,core/model/src/test/kotlin/com/fahadali/oneos/core/model/OneiosApprovalTokenTest}.kt; do
+            install -D -m644 "$f" "manager/$f"
+          done
+          sh -n manager/app-android/app/src/full/assets/root/oneios_root.sh
+          sdkmanager=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | tail -n 1)
+          yes | "$sdkmanager" --licenses > /dev/null || true
+          "$sdkmanager" "platforms;android-37.0" "build-tools;37.0.0"
+      - name: Build the matching manager
+        working-directory: manager
+        env:
+          GH_PACKAGES_USER: ${{ github.actor }}
+          GH_PACKAGES_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          bash scripts/build-guest-manager.sh --debug
+          cd app-android
+          ./gradlew --no-daemon --console=plain --max-workers=3 :core:model:test --tests 'com.fahadali.oneos.core.model.OneiosApprovalTokenTest' :app:assembleFullDebug
+      - name: Sign and check the manager APK
+        env:
+          KEYSTORE_B64: ${{ secrets.ONEIOS_SIGNING_KEYSTORE_B64 }}
+          SIGN_PASSWORD: ${{ secrets.ONEIOS_SIGNING_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key="$RUNNER_TEMP/oneios.jks"
+          trap 'rm -f "$key"' EXIT
+          test -n "$KEYSTORE_B64" && test -n "$SIGN_PASSWORD" || { echo "Missing OneiOS signing secrets"; exit 1; }
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$key"
+          unset KEYSTORE_B64
+          bt="$ANDROID_HOME/build-tools/37.0.0"
+          apk=OneiOS-S25-106.apk
+          "$bt/apksigner" sign --ks "$key" --ks-key-alias oneios --ks-pass env:SIGN_PASSWORD --key-pass env:SIGN_PASSWORD --out "$apk" manager/app-android/app/build/outputs/apk/full/debug/app-full-debug.apk
+          "$bt/apksigner" verify --verbose "$apk"
+          "$bt/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
+          grep -F "package: name='com.fahadali.oneos.oneios'" "$RUNNER_TEMP/badging.txt"
+          grep -F "launchable-activity: name='com.fahadali.oneos.ui.OneiosActivity'" "$RUNNER_TEMP/badging.txt"
+          sha256sum "$apk" > "$apk.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OneiOS-S25-manager-106
+          path: |
+            OneiOS-S25-106.apk
+            OneiOS-S25-106.apk.sha256
+          if-no-files-found: error
+          retention-days: 14

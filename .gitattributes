@@ -1,2 +1,5 @@
 # Unified diffs encode empty context lines with a single space.
 switcher/patches/fold8-coloros/systemui.patch whitespace=-blank-at-eol
+patches/s25-0.1.106.patch text eol=lf whitespace=-blank-at-eol
+patches/manager-106-s25.patch text eol=lf whitespace=-blank-at-eol
+diagnostics/s25-106-policy.sh text eol=lf
