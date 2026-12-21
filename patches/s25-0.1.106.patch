@@ -1,3 +1,9 @@
+diff --git a/.github/release-guest-pin.txt b/.github/release-guest-pin.txt
+--- a/.github/release-guest-pin.txt
++++ b/.github/release-guest-pin.txt
+@@ -1 +1 @@
+-v0.1.105 aed82f0251b037886e40ff21732fe1215eb16fa73d47e4c9a3c67a25d4445c79 e65166178d1be1d38673be5a7a56c507e00ff6a1
++v0.1.106 b29d4c7f607de7d726db9ddbead744342558f374f0ad8c989619ace445f26945 df13d51318ceed12747f1ad2dabfe618416dbd14
 diff --git a/docs/switches.md b/docs/switches.md
 index 0afd2f52..05046417 100644
 --- a/docs/switches.md
