@@ -5,6 +5,8 @@ on:
     paths:
       - .github/workflows/s25-106.yml
       - patches/s25-0.1.106.patch
+      - patches/ikernel-keybag.patch
+      - experimental/guest-passcode/**
       - patches/manager-106-s25.patch
       - diagnostics/s25-106-policy.sh
 
@@ -16,10 +18,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
-      VERSION: 0.1.106-s25balanced3
+      VERSION: 0.1.106-s25keybag1
       CARGO_INCREMENTAL: '0'
       CARGO_PROFILE_RELEASE_DEBUG: '0'
-      SETUP_QEMU: '0'
+      SETUP_QEMU: '1'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -35,6 +37,13 @@ jobs:
           set -euo pipefail
           git -C source apply --check ../patches/s25-0.1.106.patch
           git -C source apply ../patches/s25-0.1.106.patch
+          git -C source apply --check ../patches/ikernel-keybag.patch
+          git -C source apply ../patches/ikernel-keybag.patch
+          for f in Cargo.toml src/lib.rs src/tests.rs; do
+            install -Dm644 "experimental/guest-passcode/$f" "source/runtime/ikernel/keybag/$f"
+          done
+          git -C source add -f runtime/ikernel/keybag
+          git -C source diff --cached --check
           git -C source diff --check
           sh diagnostics/s25-106-policy.sh source/runtime/scripts/oneios_switch.sh
           git -C source -c user.name='S25 build' -c user.email='s25-build@users.noreply.github.com' commit -am "S25 thermal, camera, cellular, sleep and scheduling changes"
@@ -42,6 +51,16 @@ jobs:
       - name: Set up Android and Rust build tools
         working-directory: source
         run: .github/scripts/setup-build.sh
+      - name: Test software keybag and build native iKernel
+        working-directory: source/runtime/ikernel
+        run: |
+          set -euo pipefail
+          cargo test --release --locked -p guest-passcode
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android30-clang"
+          export CARGO_ENCODED_RUSTFLAGS=$'-C\x1ftarget-feature=+crt-static'
+          cargo build --locked --release --target aarch64-linux-android --bin ikernel --target-dir ../../out/keybag-build
+      - name: Exercise enrollment and verification in separate ARM64 iKernel processes
+        run: bash experimental/guest-passcode/check-arm64.sh source/out/keybag-build/aarch64-linux-android/release/ikernel
       - name: Fetch pinned GPU and prelink references
         working-directory: source
         run: |
@@ -78,7 +97,9 @@ jobs:
         working-directory: source
         run: |
           set -euo pipefail
-          export IKERNEL_DIR="$PWD/out/official-106"
+          cp -a out/official-106 out/native-s25
+          export IKERNEL_DIR="$PWD/out/native-s25"
+          install -m755 out/keybag-build/aarch64-linux-android/release/ikernel "$IKERNEL_DIR/bin/ikernel"
           export GUNYAH_BIN="$IKERNEL_DIR/bin/oneios-gunyah"
           export GUNYAH_HOST_DIR="$IKERNEL_DIR/lib/gunyah"
           export GUNYAH_LOADERS_DIR="$GUNYAH_HOST_DIR/loaders"
@@ -96,7 +117,8 @@ jobs:
           while IFS= read -r file; do
             test -f "$d/$file" || { echo "Missing $file"; exit 1; }
           done < <(cd out/official-106 && find . -type f)
-          for f in bin/ikernel bin/ikernel-gpuhost bin/libidroid_vulkan.so lib/libreims_vgpu.so lib/libvulkan_freedreno.so lib/guest/reims-graphics.bundle/reims-graphics lib/guest/{,24A446/,24C69/}NativeAdrenoMetal.bundle/NativeAdrenoMetal; do
+          cmp "$d/bin/ikernel" out/keybag-build/aarch64-linux-android/release/ikernel
+          for f in bin/ikernel-gpuhost bin/libidroid_vulkan.so lib/libreims_vgpu.so lib/libvulkan_freedreno.so lib/guest/reims-graphics.bundle/reims-graphics lib/guest/{,24A446/,24C69/}NativeAdrenoMetal.bundle/NativeAdrenoMetal; do
             test -s "$d/$f"
             cmp "$d/$f" "out/official-106/$f"
           done
