@@ -1,4 +1,5 @@
 diff --git a/.github/release-guest-pin.txt b/.github/release-guest-pin.txt
+index 756de028..0d8b9ebf 100644
 --- a/.github/release-guest-pin.txt
 +++ b/.github/release-guest-pin.txt
 @@ -1 +1 @@
@@ -1257,10 +1258,10 @@ index ae75224b..db242197 100644
          assert_eq!(clamp_for_own_uclamp(0, 1024), 0);
          assert_eq!(clamp_for_own_uclamp(897, 1024), 897);
 diff --git a/tools/oneios-tool/crates/oneios-fwprep/src/data.rs b/tools/oneios-tool/crates/oneios-fwprep/src/data.rs
-index 9773a247..7e1ed03c 100644
+index 9773a247..a07d2803 100644
 --- a/tools/oneios-tool/crates/oneios-fwprep/src/data.rs
 +++ b/tools/oneios-tool/crates/oneios-fwprep/src/data.rs
-@@ -422,10 +422,90 @@ pub fn clear_dont_lock_ever(v: &Path) -> Result<()> {
+@@ -422,10 +422,93 @@ pub fn clear_dont_lock_ever(v: &Path) -> Result<()> {
      write_file_atomic_with_xattrs(&path, &data, if mode == 0 { 0o644 } else { mode }, &xattrs)
  }
  
@@ -1268,7 +1269,10 @@ index 9773a247..7e1ed03c 100644
 +/// preferences, preserving managed policy, other keys and the original format.
 +pub fn phone_lock_prefs(raw: &[u8], managed: bool, clock: Option<bool>) -> Result<Option<Vec<u8>>> {
 +    let mut map = unmarshal(raw)?.into_dictionary().ok_or_else(|| errorf!("SpringBoard preferences: not a dictionary"))?;
-+    let mut changed = map.remove("SBDontLockEver").is_some();
++    let mut changed = map.get("SBDontLockEver").and_then(Value::as_boolean) == Some(true);
++    if changed {
++        map.remove("SBDontLockEver");
++    }
 +    if !managed {
 +        if let Some(enabled) = clock {
 +            for (key, value) in [
@@ -1352,7 +1356,7 @@ index 9773a247..7e1ed03c 100644
  /// lock/wake works, and keeps the display from auto-dimming/idle-sleeping unattended.
  pub fn apply_hosted_ios_prefs(v: &Path) -> Result<()> {
      apply_hosted_ios_prefs_inner(v, true)
-@@ -476,10 +556,10 @@ fn apply_hosted_ios_prefs_inner(v: &Path, clear_lock: bool) -> Result<()> {
+@@ -476,10 +559,10 @@ fn apply_hosted_ios_prefs_inner(v: &Path, clear_lock: bool) -> Result<()> {
              ("FBLaunchWatchdogExceptions", poster_exceptions.clone()),
              ("MCForceShowCloudConfigurationUI", b(false)),
              ("FBLaunchWatchdogScale", Value::Real(4.0)),
@@ -1367,7 +1371,7 @@ index 9773a247..7e1ed03c 100644
          ],
      )?;
      // Seed Always-On Display preferences only when absent so explicit user toggles in
-@@ -487,7 +567,7 @@ fn apply_hosted_ios_prefs_inner(v: &Path, clear_lock: bool) -> Result<()> {
+@@ -487,7 +570,7 @@ fn apply_hosted_ios_prefs_inner(v: &Path, clear_lock: bool) -> Result<()> {
      merge_plist_defaults(
          prefs.join("com.apple.springboard.plist"),
          &[
@@ -1376,7 +1380,7 @@ index 9773a247..7e1ed03c 100644
              ("SBShowWallpaperInAlwaysOn", b(true)),
              ("SBShowNotificationsInAlwaysOn", b(true)),
          ],
-@@ -1349,7 +1429,7 @@ mod tests {
+@@ -1349,7 +1432,7 @@ mod tests {
      }
  
      #[test]
@@ -1385,7 +1389,7 @@ index 9773a247..7e1ed03c 100644
          let dir = TempDir::new();
          let v = dir.path().join("private/var");
          let managed = v.join("Managed Preferences/mobile");
-@@ -1371,7 +1451,7 @@ mod tests {
+@@ -1371,7 +1454,7 @@ mod tests {
          let sb =
              unmarshal(&fs::read(v.join("mobile/Library/Preferences/com.apple.springboard.plist")).unwrap()).unwrap();
          let sbd = sb.as_dictionary().unwrap();
@@ -1431,8 +1435,25 @@ index ac419220..5daf647c 100644
          Some(stop) => Stop::Stopped(stop),
          None => refused("mismatch", e.to_string()),
      })?;
+diff --git a/tools/oneios-tool/crates/oneios-phone/src/ikernel/prepare_v54.rs b/tools/oneios-tool/crates/oneios-phone/src/ikernel/prepare_v54.rs
+index 09ba2c8f..39db9651 100644
+--- a/tools/oneios-tool/crates/oneios-phone/src/ikernel/prepare_v54.rs
++++ b/tools/oneios-tool/crates/oneios-phone/src/ikernel/prepare_v54.rs
+@@ -388,6 +388,12 @@ pub(super) fn local_with_repair(stage: &Path, check: bool, repair: bool) -> Resu
+                     }
+                     payload.install(stage, &root, &config)?;
+                     println!("iKernel guest updated");
++                } else if guest::restore_lock_screen(stage, &root, &model, check)? {
++                    if check {
++                        println!("iKernel root needs preparation before takeover (SpringBoard lock screen)");
++                        return Ok(());
++                    }
++                    println!("iKernel: restored SpringBoard lock screen preferences");
+                 }
+                 if check && storage::stale(stage, &root)? {
+                     println!("iKernel root needs preparation before takeover (refresh iOS storage)");
 diff --git a/tools/oneios-tool/crates/oneios-phone/src/ikernel/prepare_v54/guest.rs b/tools/oneios-tool/crates/oneios-phone/src/ikernel/prepare_v54/guest.rs
-index cfcaceb8..13b1f912 100644
+index cfcaceb8..a343a379 100644
 --- a/tools/oneios-tool/crates/oneios-phone/src/ikernel/prepare_v54/guest.rs
 +++ b/tools/oneios-tool/crates/oneios-phone/src/ikernel/prepare_v54/guest.rs
 @@ -23,6 +23,9 @@ const LAUNCHD: &str = "System/Library/xpc/launchd.plist";
@@ -1529,7 +1550,7 @@ index cfcaceb8..13b1f912 100644
          updates.push((STAMP, 0o600));
  
          oneios_fwprep::data::restore_wallpapers(root)?;
-@@ -406,18 +457,88 @@ pub(super) fn android_model() -> Result<String> {
+@@ -406,18 +457,125 @@ pub(super) fn android_model() -> Result<String> {
      Ok(model.to_owned())
  }
  
@@ -1557,6 +1578,43 @@ index cfcaceb8..13b1f912 100644
 +        "off" => Some(false),
 +        _ => None,
 +    }
++}
++
++// A matching guest stamp covers installed binaries, not the mutable Data volume.
++// Check the two SpringBoard domains even after restoring an older Data backup.
++// The switch script expects exactly one line from --check, including on stderr.
++pub(super) fn restore_lock_screen(stage: &Path, root: &Path, model: &str, check: bool) -> Result<bool> {
++    if !is_s25(model) {
++        return Ok(false);
++    }
++    let mut changes = Vec::new();
++    for rel in [MOBILE_SB, MANAGED_SB] {
++        let src = root.join(rel);
++        if optional(&src)?.is_none() {
++            continue;
++        }
++        regular(&src)?;
++        // AOD is set only by an explicit preset change during installation.
++        // Leave malformed plists alone, as in the guest update path.
++        if let Ok(Some(bytes)) = oneios_fwprep::data::phone_lock_prefs(&fs::read(src)?, rel == MANAGED_SB, None) {
++            changes.push((rel, bytes));
++        }
++    }
++    if check || changes.is_empty() {
++        return Ok(!changes.is_empty());
++    }
++    let base = stage.join(".ikernel-lock-update");
++    DirBuilder::new().mode(0o700).create(&base).context("preparing SpringBoard lock preferences")?;
++    let cleanup = oneios_common::job::temp(&base);
++    let mut updates = Vec::new();
++    for (rel, bytes) in changes {
++        let dst = base.join("new").join(rel);
++        fs::create_dir_all(dst.parent().unwrap())?;
++        fs::write(dst, bytes)?;
++        updates.push((rel, 0o600));
++    }
++    publish(cleanup, root, &updates)?;
++    Ok(true)
 +}
 +
 +fn is_s25(model: &str) -> bool {
@@ -1625,7 +1683,7 @@ index cfcaceb8..13b1f912 100644
      if super::super::session_flag(config, "ikernel-camera-video-probe", false)? && model.starts_with("SM-S948") {
          let probe = Command::new("/system/bin/toybox")
              .args([
-@@ -528,7 +649,7 @@ fn publish_files(
+@@ -528,7 +686,7 @@ fn publish_files(
          let old = if optional(&dst)?.is_some() {
              regular(&dst)?;
              let bytes = fs::read(&src)?;
@@ -1634,7 +1692,45 @@ index cfcaceb8..13b1f912 100644
              if fs::read(&dst)? == bytes && (preserve_mobile || fs::metadata(&dst)?.permissions().mode() & 0o777 == mode)
              {
                  continue;
-@@ -607,6 +728,27 @@ mod tests {
+@@ -576,6 +734,37 @@ mod tests {
+         fs::write(root.join(rel), bytes).unwrap();
+     }
+ 
++    #[test]
++    fn s25_cached_lock_screen_repairs_only_legacy_flags() {
++        let (stage, _guard) = super::super::tests::fixture();
++        let root = stage.join("root");
++        fs::create_dir(&root).unwrap();
++        let mobile = br#"<?xml version="1.0"?><plist version="1.0"><dict>
++            <key>SBDisableIdleSleep</key><true/><key>SBDontDimOrLockOnAC</key><true/>
++            <key>SBDisableAutoDim</key><true/><key>SBEnableAlwaysOn</key><true/>
++            <key>SBMinimumLockscreenIdleTime</key><integer>30</integer></dict></plist>"#;
++        let managed = br#"<?xml version="1.0"?><plist version="1.0"><dict>
++            <key>SBDontLockEver</key><true/><key>Other</key><string>keep</string></dict></plist>"#;
++        member(&root, MOBILE_SB, mobile);
++        member(&root, MANAGED_SB, managed);
++        member(&root, STAMP, b"unchanged");
++        assert!(!restore_lock_screen(&stage, &root, "SM-S928B", false).unwrap());
++        for model in ["SM-S931B", "SM-S936B", "SM-S938U"] {
++            assert!(restore_lock_screen(&stage, &root, model, true).unwrap());
++        }
++        assert!(!stage.join(".ikernel-lock-update").exists());
++        assert_eq!(fs::read(root.join(MOBILE_SB)).unwrap(), mobile);
++        assert_eq!(fs::read(root.join(MANAGED_SB)).unwrap(), managed);
++        assert!(restore_lock_screen(&stage, &root, "SM-S936B", false).unwrap());
++        let user = fs::read_to_string(root.join(MOBILE_SB)).unwrap();
++        assert!(user.contains("SBEnableAlwaysOn") && user.contains("<integer>30</integer>"));
++        assert!(!user.contains("SBDisable") && !user.contains("SBDontDimOrLockOnAC"));
++        let policy = fs::read_to_string(root.join(MANAGED_SB)).unwrap();
++        assert!(!policy.contains("SBDontLockEver") && policy.contains("keep"));
++        assert_eq!(fs::read_to_string(root.join(STAMP)).unwrap(), "unchanged");
++        assert!(!restore_lock_screen(&stage, &root, "SM-S936B", true).unwrap());
++    }
++
+     fn companion(root: &Path) {
+         for (name, _) in pack::IKERNEL_APP_FILES {
+             member(root, pack::ikernel_guest_destination(name), b"guest");
+@@ -607,6 +796,27 @@ mod tests {
          assert!(merge_video_probe_record(inventory, probe, "tele3").is_err());
      }
  
