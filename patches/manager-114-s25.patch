@@ -1,0 +1,1277 @@
+diff --git a/app-android/app/build.gradle.kts b/app-android/app/build.gradle.kts
+index 6fd380dc10823ee635029b856e5d86531cb83058..3dbca39fd9aa547a31e402cd8bb7e4cea7a59259 100644
+--- a/app-android/app/build.gradle.kts
++++ b/app-android/app/build.gradle.kts
+@@ -511,7 +511,7 @@ android {
+     compileSdk { version = release(37) }
+ 
+     defaultConfig {
+-        applicationId = "com.fahadali.oneos"
++        applicationId = "com.fahadali.oneos.oneios"
+         minSdk = 31
+         targetSdk = 36
+         // Friend build 2: the first build that stages and switches (docs/app/DESIGN.md, build 2).
+@@ -753,6 +753,10 @@ android {
+     }
+ 
+     buildTypes {
++        getByName("debug") {
++            versionNameSuffix = "-oneios"
++            isDebuggable = false
++        }
+         release {
+             // What friends get: not debuggable, signed with the OneOS release key.
+             isMinifyEnabled = false
+diff --git a/app-android/app/src/full/AndroidManifest.xml b/app-android/app/src/full/AndroidManifest.xml
+index f6491a8e681e529fb624e6d4215816c4032df4c9..12e80ee5e7d5c18ff25ccd15ab8776f63f9e0c16 100644
+--- a/app-android/app/src/full/AndroidManifest.xml
++++ b/app-android/app/src/full/AndroidManifest.xml
+@@ -42,9 +42,13 @@
+         <!-- iOS 27 (OneiOS)'s page (docs/oneios.md, "In the app"): its state, what stops the switch, Switch to iOS 27. -->
+         <activity
+             android:name=".ui.OneiosActivity"
+-            android:exported="false"
+-            android:label="@string/oneios_title"
+-            android:parentActivityName=".ui.SystemsActivity" />
++            android:exported="true"
++            android:label="OneiOS">
++            <intent-filter>
++                <action android:name="android.intent.action.MAIN" />
++                <category android:name="android.intent.category.LAUNCHER" />
++            </intent-filter>
++        </activity>
+         <!-- Switches: xnuhost's settings in the staged image's xnuhost.conf, from the runtime's catalog (docs/oneios.md, "UI (2026-11-25)"). -->
+         <activity
+             android:name=".ui.OneiosSwitchesActivity"
+@@ -83,6 +87,11 @@
+             android:label="@string/oneios_patches"
+             android:parentActivityName=".ui.OneiosActivity" />
+         <!-- Session logs of the iOS system: xnuhost's, the switch's and the return's, read as root (read only). -->
++        <activity
++            android:name=".ui.OneiosPerformanceActivity"
++            android:exported="false"
++            android:label="@string/oneios_performance_title"
++            android:parentActivityName=".ui.OneiosActivity" />
+         <activity
+             android:name=".ui.OneiosLogsActivity"
+             android:exported="false"
+diff --git a/app-android/app/src/full/assets/root/oneios_root.sh b/app-android/app/src/full/assets/root/oneios_root.sh
+index ef6a44dc107b3965eb08e5774b07ae7ae790c378..4857fc7194bdf84f5472215cc5b8a93343d8e413 100644
+--- a/app-android/app/src/full/assets/root/oneios_root.sh
++++ b/app-android/app/src/full/assets/root/oneios_root.sh
+@@ -432,6 +432,13 @@ do_status() {
+     if [ "${1:-}" = ikernel-metal ]; then
+         export ONEIOS_REQUIRE_METAL=1 ONEIOS_ENGINE=ikernel ONEIOS_SESSION_MODE=takeover
+     fi
++    if [ -z "$T" ]; then
++        serial=$(getprop ro.boot.serialno)
++        [ -n "$serial" ] || serial=$(getprop ro.serialno)
++        if [ -n "$serial" ] && [ "$serial" != unknown ]; then
++            say "@@RESULT request $(printf '%s' "$serial" | sha256sum | cut -d' ' -f1)"
++        fi
++    fi
+     if [ ! -d "$STAGE" ]; then
+         say "@@RESULT stage none"
+         say "@@OK status"
+diff --git a/app-android/app/src/full/kotlin/com/fahadali/oneos/session/OneiosAuto.kt b/app-android/app/src/full/kotlin/com/fahadali/oneos/session/OneiosAuto.kt
+index b7aa7aa7b530d2dd220e024f28cf12f5d88d81e8..e0782336b96d347993f97a0b6a15fcfb0e613580 100644
+--- a/app-android/app/src/full/kotlin/com/fahadali/oneos/session/OneiosAuto.kt
++++ b/app-android/app/src/full/kotlin/com/fahadali/oneos/session/OneiosAuto.kt
+@@ -19,7 +19,7 @@ object OneiosAuto {
+     private val tried = java.util.Collections.synchronizedSet(HashSet<String>())
+ 
+     /** The newest release's runtime version from the last look (kept across runs); null before the first answer. */
+-    fun latest(ctx: Context): String? = UpdateCheck.latestRuntime(ctx)
++    fun latest(ctx: Context): String? = null
+ 
+     /** On the main thread, from the page's render: starts at most one thing. */
+     fun tick(ctx: Context) {
+@@ -45,7 +45,7 @@ object OneiosAuto {
+             return
+         }
+         val latest = latest(app)
+-        val what = OneiosSteps.auto(OneiosSteps.AutoInput(input, idle, latest, checkDue = true, tried.toSet()))
++        val what = OneiosSteps.auto(OneiosSteps.AutoInput(input, idle, latest, checkDue = false, tried.toSet()))
+         if (what == OneiosSteps.Auto.UPDATE_KERNEL && input.tool.last == OneiosSteps.ToolFlow.KERNEL && input.tool.failure != null) return
+         if (what == OneiosSteps.Auto.NONE) return
+         if (what == OneiosSteps.Auto.CHECK_RUNTIME) {
+@@ -56,7 +56,7 @@ object OneiosAuto {
+         tried += OneiosSteps.autoKey(what, input, latest)
+         when (what) {
+             OneiosSteps.Auto.ACTIVATE -> input.tool.builtKc?.let { OneiosJob.activateKernel(app, it) }
+-            OneiosSteps.Auto.UPDATE_RUNTIME -> OneiosJob.downloadRuntime(app, null)
++            OneiosSteps.Auto.UPDATE_RUNTIME -> Unit
+             OneiosSteps.Auto.UPDATE_KERNEL -> OneiosToolJob.run(app, OneiosToolJob.Flow.KERNEL)
+             OneiosSteps.Auto.CHECK_RUNTIME, OneiosSteps.Auto.NONE -> Unit
+         }
+diff --git a/app-android/app/src/full/kotlin/com/fahadali/oneos/session/OneiosJob.kt b/app-android/app/src/full/kotlin/com/fahadali/oneos/session/OneiosJob.kt
+index cb9195ca3c0d0d1fd65fa68c111711c69bb9d2f5..544af4d0ea865ba103e8cc07efabf818e5e91ca7 100644
+--- a/app-android/app/src/full/kotlin/com/fahadali/oneos/session/OneiosJob.kt
++++ b/app-android/app/src/full/kotlin/com/fahadali/oneos/session/OneiosJob.kt
+@@ -588,28 +588,9 @@ object OneiosJob : BackgroundJob<OneiosJob.State>(State(), "oneos-oneios") {
+      * afterwards it holds root's new status, as after any job.
+      */
+     internal fun stageLatestForMakeImage(app: Context, unless: String?): OneiosMakeImage.Runtime {
+-        if (state.busy) return OneiosMakeImage.Runtime.Failed("another iOS job runs")
+-        cancelled = false
+-        meter.reset()
+-        update(state.copy(phase = Phase.DOWNLOADING, job = OneiosFlow.Job.DOWNLOAD_RUNTIME, last = null, failure = null, failureAt = null, message = "Looking for the OneiOS runtime…",
+-            failed = false, done = 0, total = 0, file = null, bytesPerSecond = 0, etaSeconds = null))
+-        val result = runCatching { stageRelease(app, null, unless) }
+-        val why = result.exceptionOrNull()?.let(OneiosFailure::cause)
+-        val offered = offered(app)
+-        val status = runCatching { cancelled = false; readStatus(app) }.getOrNull() ?: state.status
+-        val (release, line) = result.getOrNull() ?: (null to null)
+-        update(
+-            State(
+-                Phase.IDLE, status, offered, why ?: line ?: "OneiOS runtime ${release?.version} is the newest; it is staged already.", failed = why != null,
+-                last = OneiosFlow.Job.DOWNLOAD_RUNTIME, failure = why, failureAt = state.message?.takeIf { why != null },
+-                runtimeRecord = record(app, OneiosKind.RUNTIME), imageRecord = record(app, OneiosKind.IMAGE),
+-            ),
+-        )
+-        return when {
+-            why != null || release == null -> OneiosMakeImage.Runtime.Failed(why ?: "no runtime in the release")
+-            line == null -> OneiosMakeImage.Runtime.Same(release.version)
+-            else -> OneiosMakeImage.Runtime.Staged(release.version)
+-        }
++        val installed = readStatus(app).runtime?.version
++        return if (installed != null && installed == unless) OneiosMakeImage.Runtime.Same(installed)
++        else OneiosMakeImage.Runtime.Failed("Import the S25 runtime .tar.zst from this phone first.")
+     }
+ 
+     /** Root's status that another flow read (Make iOS image's last one): the iOS screens show it, when no job runs. */
+@@ -627,21 +608,8 @@ object OneiosJob : BackgroundJob<OneiosJob.State>(State(), "oneos-oneios") {
+     }
+ 
+     /** Match the update banner's runtime selection; a specifically requested release never falls back. */
+-    private fun runtimeRelease(tag: String?): OneiosRelease {
+-        val api = http(
+-            if (tag == null) OneiosAppReleases.RECENT_API else OneiosReleases.apiUrl(tag),
+-            accept = "application/vnd.github+json",
+-        )
+-        if (api.first == 404) throw Failed(OneiosReleases.noRelease(tag))
+-        if (api.first != 200) throw Failed("GitHub answered ${api.first} for the release")
+-        val body = api.second.toString(Charsets.UTF_8)
+-        if (tag == null) {
+-            return OneiosAppReleases.recent(body)
+-                .getOrElse { throw Failed(it.message ?: "could not read the releases") }
+-                .runtime ?: throw Failed("No recent OneiOS release has a runtime package.")
+-        }
+-        return OneiosReleases.parse(body).getOrElse { throw Failed(it.message ?: "no runtime in the release") }
+-    }
++    private fun runtimeRelease(tag: String?): OneiosRelease =
++        throw Failed("Use the S25 runtime file from your phone. Web runtime downloads are off in this build.")
+ 
+     /**
+      * The runtime package of OneiOS's latest release (or of [tag]) downloaded and staged: the release, and the line
+@@ -842,15 +810,8 @@ object OneiosJob : BackgroundJob<OneiosJob.State>(State(), "oneos-oneios") {
+         job(ctx, Phase.STAGING, OneiosFlow.Job.UPDATE_IKERNEL, "Checking the current iOS installation…") { app ->
+             val result = nativeUpdate.install(
+                 initial = readStatus(app).also { upgrade?.installed(it) },
+-                updateRuntime = { installed ->
+-                    upgrade?.step(Stage.RUNTIME)
+-                    say("Checking for a newer OneiOS runtime…")
+-                    val (_, line) = stageRelease(app, null, unless = installed, onlyNewer = true)
+-                    if (line != null) {
+-                        healAddonsAfterUpdate(app)
+-                        update(state.copy(done = 0, total = 0, file = null))
+-                    }
+-                    say("Checking the updated runtime…")
++                updateRuntime = {
++                    say("Checking your imported S25 runtime…")
+                     readStatus(app).also { upgrade?.installed(it) }
+                 },
+                 updateNative = {
+@@ -1203,7 +1164,25 @@ object OneiosJob : BackgroundJob<OneiosJob.State>(State(), "oneos-oneios") {
+         // Gunyah's own session stops One UI: never the Android takeover of xnuhost.
+         val effectiveTakeover = (takeover && engine != OneiosEngine.GUNYAH) || engine == OneiosEngine.IKERNEL
+         job(ctx, Phase.SWITCHING, OneiosFlow.Job.SWITCH, "Checking phone profile and switch gates…") { app ->
++            fun requireUnlockedHost() {
++                if (app.getSystemService(android.app.KeyguardManager::class.java)?.isDeviceSecure != false) {
++                    throw Failed("Switch blocked. One UI has a secure lock or its lock status is unavailable.")
++                }
++            }
++            requireUnlockedHost()
+             val facts = FactProbe(app).collect(RootProbe(app).signals())
++            val s25 = when (facts.device) {
++                "pa1q" -> "SM-S931"
++                "pa2q" -> "SM-S936"
++                "pa3q" -> "SM-S938"
++                else -> null
++            }
++            if (s25 == null || facts.model?.startsWith(s25) != true || facts.socProps.model != "SM8750") {
++                throw Failed("This test build requires a matching Galaxy S25, S25+ or S25 Ultra.")
++            }
++            if (OneiosApproval.approvedCode(app, readStatus(app).requestCode) == null) {
++                throw Failed("Open the three-dot menu and import your OneiOS access file first.")
++            }
+             val profile = Profiles.resolve(facts).profile
+             val devices = OneiosDevices.current(app).devices
+             val hostRow = OneiosSystem.hostDeviceFor(devices, facts.model, facts.socProps.model, facts.device)
+@@ -1242,6 +1221,7 @@ object OneiosJob : BackgroundJob<OneiosJob.State>(State(), "oneos-oneios") {
+             say("Running pre-switch checks…")
+             upgrade?.step(Stage.PREFLIGHT, label = "Running pre-switch checks…")
+             var lastStep: String? = null
++            requireUnlockedHost()
+             val dispatched = must(
+                 root(
+                     app,
+diff --git a/app-android/app/src/full/kotlin/com/fahadali/oneos/ui/OneOsApplication.kt b/app-android/app/src/full/kotlin/com/fahadali/oneos/ui/OneOsApplication.kt
+index e69803c55b8bbc7838e477ded30f3a8bf8ff9c1b..e6e9d218499c7c67165d3979578b140290d6eccd 100644
+--- a/app-android/app/src/full/kotlin/com/fahadali/oneos/ui/OneOsApplication.kt
++++ b/app-android/app/src/full/kotlin/com/fahadali/oneos/ui/OneOsApplication.kt
+@@ -16,7 +16,7 @@ class OneOsApplication : android.app.Application() {
+     override fun onCreate() {
+         super.onCreate()
+         com.fahadali.oneos.AppText.init(this)
+-        androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)
++        androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(OneiosAppearance.nightMode(this))
+         AppUpdater.initVersionTracking(this)
+         UpdateCheck.run(this)
+     }
+diff --git a/app-android/app/src/full/kotlin/com/fahadali/oneos/ui/OneiosActions.kt b/app-android/app/src/full/kotlin/com/fahadali/oneos/ui/OneiosActions.kt
+index 3c900f44aee8ad2765aedea916384321224c8458..a611432c749b85c96e55bd97d31c4677fbe7844b 100644
+--- a/app-android/app/src/full/kotlin/com/fahadali/oneos/ui/OneiosActions.kt
++++ b/app-android/app/src/full/kotlin/com/fahadali/oneos/ui/OneiosActions.kt
+@@ -164,14 +164,7 @@ internal object OneiosActions {
+      * release), then an older release by its tag, then a file the user has. Before 2026-11-22 this was "Do you have the
+      * file? Yes / No, download it", where the usual way was the second button.
+      */
+-    fun askRuntime(a: AppCompatActivity, picker: OneiosPicker) = choose(
+-        a, R.string.oneios_runtime_choose_title,
+-        listOf(
+-            choice(a, R.string.oneios_runtime_choice_download, R.string.oneios_runtime_choice_download_line) to { download(a, null) },
+-            choice(a, R.string.oneios_runtime_choice_tag, R.string.oneios_runtime_choice_tag_line) to { askTag(a) },
+-            choice(a, R.string.oneios_runtime_choice_file, R.string.oneios_runtime_choice_file_line) to { picker.pick(OneiosKind.RUNTIME) },
+-        ),
+-    )
++    fun askRuntime(a: AppCompatActivity, picker: OneiosPicker) = picker.pick(OneiosKind.RUNTIME)
+ 
+     /**
+      * Runtime engine summary line for [OneiosActivity] and [OneiosSwitchesActivity], combining the active engine
+@@ -324,13 +317,7 @@ internal object OneiosActions {
+     }
+ 
+     /** The runtime's other ways (an older release, a file), for the runtime section of iOS 27's page. */
+-    fun askRuntimeOther(a: AppCompatActivity, picker: OneiosPicker) = choose(
+-        a, R.string.oneios_runtime_choose_title,
+-        listOf(
+-            choice(a, R.string.oneios_runtime_choice_tag, R.string.oneios_runtime_choice_tag_line) to { askTag(a) },
+-            choice(a, R.string.oneios_runtime_choice_file, R.string.oneios_runtime_choice_file_line) to { picker.pick(OneiosKind.RUNTIME) },
+-        ),
+-    )
++    fun askRuntimeOther(a: AppCompatActivity, picker: OneiosPicker) = picker.pick(OneiosKind.RUNTIME)
+ 
+     /**
+      * The image step (docs/oneios.md, "Make iOS image"): where the image comes from, as a list with the recommended
+diff --git a/app-android/app/src/full/kotlin/com/fahadali/oneos/ui/OneiosActivity.kt b/app-android/app/src/full/kotlin/com/fahadali/oneos/ui/OneiosActivity.kt
+index 7fb8ec31dc93ce753e06315abec57bbee6f1d22f..7b31264b791b3a3f109ebe89d48e24f5a8a39fab 100644
+--- a/app-android/app/src/full/kotlin/com/fahadali/oneos/ui/OneiosActivity.kt
++++ b/app-android/app/src/full/kotlin/com/fahadali/oneos/ui/OneiosActivity.kt
+@@ -46,8 +46,24 @@ import dev.oneuiproject.oneui.layout.ToolbarLayout
+  * root verbs, their order and the switch's confirm (with the way back to One UI) are unchanged.
+  */
+ class OneiosActivity : EdgeToEdgeActivity() {
++    private val accessFile = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
++        if (uri != null) {
++            val app = applicationContext
++            val code = OneiosJob.state.status?.requestCode
++            Thread {
++                val message = runCatching {
++                    com.fahadali.oneos.session.OneiosApproval.import(app, uri, code)
++                    "Tester access saved"
++                }.getOrElse { it.message ?: "Could not read the access file" }
++                runOnUiThread {
++                    android.widget.Toast.makeText(app, message, android.widget.Toast.LENGTH_LONG).show()
++                    if (!isFinishing && !isDestroyed) invalidateOptionsMenu()
++                }
++            }.start()
++        }
++    }
++
+     private lateinit var picker: OneiosPicker
+-    private lateinit var toolbar: ToolbarLayout
+     private lateinit var primaryColors: ColorStateList
+     private var unsubscribe: (() -> Unit)? = null
+     private var started = false
+@@ -87,10 +103,22 @@ class OneiosActivity : EdgeToEdgeActivity() {
+         super.onCreate(savedInstanceState)
+         OneiosToolActivity.askNotifications(this, savedInstanceState)
+         picker = OneiosPicker(this, savedInstanceState)
+-        setContentView(R.layout.activity_oneios_screen)
+-        toolbar = findViewById(R.id.oneios_toolbar)
+-        OneiosScreens.setUp(this, toolbar, getString(R.string.oneios_short))
+-        applyEdgeToEdgeInsets(toolbar)
++        setContentView(R.layout.s25_home)
++        s25Insets()
++        val light = findViewById<OneiosHeroBackdrop>(R.id.s25_light)
++        findViewById<View>(R.id.s25_hero).clipToOutline = true
++        findViewById<View>(R.id.oneios_scroll).setOnScrollChangeListener { _, _, _, _, _ -> light.updateViewport() }
++        light.post { light.updateViewport() }
++        findViewById<View>(R.id.s25_performance).apply {
++            clipToOutline = true
++            setOnClickListener { startActivity(OneiosPerformanceActivity.intent(this@OneiosActivity)) }
++        }
++        findViewById<View>(R.id.s25_more).setOnClickListener { anchor ->
++            val popup = android.widget.PopupMenu(this, anchor, android.view.Gravity.END)
++            onCreateOptionsMenu(popup.menu)
++            popup.setOnMenuItemClickListener { onOptionsItemSelected(it) }
++            popup.show()
++        }
+         primaryColors = findViewById<Button>(R.id.oneios_primary).textColors
+     }
+ 
+@@ -184,11 +212,11 @@ class OneiosActivity : EdgeToEdgeActivity() {
+         val kernelDue = if (st?.image != null && st.runtime != null && (kernelState == OneiosSteps.State.TODO || kernelState == OneiosSteps.State.FAILED)) {
+             input.expectedKernel ?: OneiosUpdates.KERNEL_NEXT
+         } else null
+-        val avail = OneiosUpdates.of(st?.runtime?.version, UpdateCheck.latestRuntime(this), kernelDue, BuildConfig.VERSION_CODE, UpdateCheck.app)
++        val avail = OneiosUpdates.of(st?.runtime?.version, null, kernelDue, BuildConfig.VERSION_CODE, null)
+         // A long copy or a tool flow keeps the screen on, as Setting up does.
+         if (s.copying || t.busy) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+-        toolbar.setTitle(OneiosSystem.shortName(st?.bootVersion))
+-        toolbar.expandedSubtitle = subtitle(s, steps)
++        findViewById<android.widget.TextView>(R.id.s25_version).text = OneiosSystem.shortName(st?.bootVersion)
++        findViewById<android.widget.TextView>(R.id.s25_status).text = subtitle(s, steps)
+ 
+         // The page's shape: everything but the numbers of a running step. Only a change of it rebuilds the rows, so a
+         // byte count never rebuilds a row under the finger.
+@@ -282,7 +310,7 @@ class OneiosActivity : EdgeToEdgeActivity() {
+             val summary = avail.parts.joinToString(" · ") + "\n" + getString(R.string.oneios_update_available_tap)
+             PrebootCards.row(state, getString(R.string.oneios_update_available_title), summary, chevron = true) {
+                 when {
+-                    avail.runtime != null -> OneiosActions.download(this, null)
++                    avail.runtime != null -> OneiosActions.askRuntime(this, picker)
+                     avail.kernel != null -> action(OneiosSteps.Id.KERNEL, steps.step(OneiosSteps.Id.KERNEL).state)?.invoke()
+                     else -> FixActions.confirmAppUpdate(this)
+                 }
+@@ -577,6 +605,7 @@ class OneiosActivity : EdgeToEdgeActivity() {
+         b.text = text
+         b.contentDescription = text
+         b.isEnabled = enabled && onClick != null
++        b.alpha = if (b.isEnabled || onClick == null) 1f else .55f
+         b.setOnClickListener { onClick?.invoke() }
+     }
+ 
+@@ -590,6 +619,34 @@ class OneiosActivity : EdgeToEdgeActivity() {
+             setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
+             isEnabled = enabled
+         }
++        menu.add(R.string.oneios_performance_title).setOnMenuItemClickListener {
++            startActivity(OneiosPerformanceActivity.intent(this)); true
++        }
++        menu.add(R.string.s25_appearance).setOnMenuItemClickListener {
++            val modes = listOf(OneiosAppearance.LIGHT, OneiosAppearance.DARK, OneiosAppearance.AUTO)
++            AlertDialog.Builder(this).setTitle(R.string.s25_appearance)
++                .setSingleChoiceItems(R.array.s25_modes, modes.indexOf(OneiosAppearance.selected(this))) { dialog, index ->
++                    dialog.dismiss()
++                    OneiosAppearance.choose(this, modes[index])
++                }.show()
++            true
++        }
++        menu.add("Import access file").apply {
++            isEnabled = idle && st?.requestCode != null
++            setOnMenuItemClickListener { accessFile.launch(arrayOf("*/*")); true }
++        }
++        st?.requestCode?.let { code ->
++            menu.add("Copy tester request code").setOnMenuItemClickListener {
++                getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(
++                    android.content.ClipData.newPlainText("OneiOS request", code)
++                )
++                true
++            }
++        }
++        menu.add("Import S25 runtime").apply {
++            isEnabled = idle
++            setOnMenuItemClickListener { OneiosActions.askRuntime(this@OneiosActivity, picker); true }
++        }
+         if (st?.image != null) item(M_SWITCHES, R.string.oneios_switches)
+         item(M_CHECK, R.string.oneios_menu_check_again, enabled = idle)
+         item(M_CHECKS, R.string.oneios_checks)
+@@ -646,3 +703,14 @@ internal object OneiosScreens {
+     }
+ 
+ }
++
++internal fun EdgeToEdgeActivity.s25Insets() {
++    val root = findViewById<View>(R.id.s25_root)
++    androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
++        val bars = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars() or
++            androidx.core.view.WindowInsetsCompat.Type.displayCutout())
++        view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
++        insets
++    }
++    androidx.core.view.ViewCompat.requestApplyInsets(root)
++}
+diff --git a/app-android/app/src/full/kotlin/com/fahadali/oneos/ui/OneiosAppearance.kt b/app-android/app/src/full/kotlin/com/fahadali/oneos/ui/OneiosAppearance.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..bcf624a2719dd222a45330ec919f79ef4c3969c6
+--- /dev/null
++++ b/app-android/app/src/full/kotlin/com/fahadali/oneos/ui/OneiosAppearance.kt
+@@ -0,0 +1,29 @@
++package com.fahadali.oneos.ui
++
++import android.content.Context
++import androidx.appcompat.app.AppCompatDelegate
++
++/** Appearance is private to the separately installed OneiOS manager. */
++internal object OneiosAppearance {
++    const val LIGHT = "light"
++    const val DARK = "dark"
++    const val AUTO = "auto"
++    private const val PREFS = "oneios_appearance"
++    private const val KEY = "mode"
++
++    fun selected(context: Context): String =
++        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, AUTO)
++            ?.takeIf { it == LIGHT || it == DARK || it == AUTO } ?: AUTO
++
++    fun nightMode(context: Context): Int = when (selected(context)) {
++        LIGHT -> AppCompatDelegate.MODE_NIGHT_NO
++        DARK -> AppCompatDelegate.MODE_NIGHT_YES
++        else -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
++    }
++
++    fun choose(context: Context, mode: String) {
++        require(mode == LIGHT || mode == DARK || mode == AUTO)
++        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, mode).apply()
++        AppCompatDelegate.setDefaultNightMode(nightMode(context))
++    }
++}
+diff --git a/app-android/app/src/full/kotlin/com/fahadali/oneos/ui/OneiosChecksActivity.kt b/app-android/app/src/full/kotlin/com/fahadali/oneos/ui/OneiosChecksActivity.kt
+index fd6763e61538b54c29a928a8a7a861b4c216beaa..9082b3d9370cc5a152f474b2fd638abced0042df 100644
+--- a/app-android/app/src/full/kotlin/com/fahadali/oneos/ui/OneiosChecksActivity.kt
++++ b/app-android/app/src/full/kotlin/com/fahadali/oneos/ui/OneiosChecksActivity.kt
+@@ -116,8 +116,8 @@ class OneiosChecksActivity : EdgeToEdgeActivity() {
+             else -> {
+                 // No runtime: the tools come with it, so the download is offered first.
+                 PrebootCards.row(top, getString(R.string.oneios_checks_no_runtime), getString(R.string.oneios_checks_no_runtime_line))
+-                PrebootCards.row(top, getString(R.string.oneios_runtime_download), getString(R.string.oneios_checks_download_line), chevron = true, enabled = idle) {
+-                    OneiosJob.downloadRuntime(this, null)
++                PrebootCards.row(top, "Import a runtime", "Choose the S25 .tar.zst on the OneiOS screen.", chevron = true, enabled = idle) {
++                    startActivity(OneiosActivity.intent(this))
+                 }
+             }
+         }
+diff --git a/app-android/app/src/full/kotlin/com/fahadali/oneos/ui/OneiosHeroBackdrop.kt b/app-android/app/src/full/kotlin/com/fahadali/oneos/ui/OneiosHeroBackdrop.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..8905c6653d258274adbc4da6d6033f22f5eaeb10
+--- /dev/null
++++ b/app-android/app/src/full/kotlin/com/fahadali/oneos/ui/OneiosHeroBackdrop.kt
+@@ -0,0 +1,139 @@
++package com.fahadali.oneos.ui
++
++import android.content.Context
++import android.graphics.Canvas
++import android.graphics.Color
++import android.graphics.Matrix
++import android.graphics.Paint
++import android.graphics.RadialGradient
++import android.graphics.LinearGradient
++import android.graphics.Shader
++import android.os.SystemClock
++import android.util.AttributeSet
++import android.view.View
++import kotlin.math.sin
++
++/** A moving card gradient with soft color behind the home title. */
++class OneiosHeroBackdrop @JvmOverloads constructor(
++    context: Context,
++    attrs: AttributeSet? = null,
++) : View(context, attrs) {
++    private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
++    private val shaderMatrix = Matrix()
++    private val startedAt = SystemClock.uptimeMillis()
++    private var cardGradient: LinearGradient? = null
++    private var radii = floatArrayOf()
++    private var blooms = emptyArray<RadialGradient>()
++    private var lightSweep: LinearGradient? = null
++    private var frameQueued = false
++    private var inViewport = false
++    private val visible = android.graphics.Rect()
++
++    fun updateViewport() {
++        inViewport = getLocalVisibleRect(visible)
++        if (inViewport) scheduleFrame() else stopFrames()
++    }
++
++    override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
++        super.onWindowFocusChanged(hasWindowFocus)
++        if (hasWindowFocus) updateViewport() else stopFrames()
++    }
++    private val nextFrame = Runnable {
++        frameQueued = false
++        if (isShown && windowVisibility == VISIBLE) {
++            invalidate()
++            scheduleFrame()
++        }
++    }
++
++    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
++        super.onSizeChanged(w, h, oldw, oldh)
++        if (w == 0 || h == 0) return
++        cardGradient = LinearGradient(
++            -w * 0.3f, 0f, w * 1.3f, h.toFloat(),
++            intArrayOf(0xFFAE56AE.toInt(), 0xFF4F4FAF.toInt(), 0xFF17377F.toInt(), 0xFF477DC0.toInt(), 0xFF9056A5.toInt()),
++            floatArrayOf(0f, 0.24f, 0.50f, 0.77f, 1f), Shader.TileMode.CLAMP,
++        )
++        radii = floatArrayOf(w * 0.66f, w * 0.59f, w * 0.50f)
++        blooms = arrayOf(
++            bloom(radii[0], 0xB0FF83C5.toInt()),
++            bloom(radii[1], 0x9B7FDFFF.toInt()),
++            bloom(radii[2], 0x7EAB8BFF.toInt()),
++        )
++        lightSweep = LinearGradient(
++            -w * 0.42f, 0f, w * 0.42f, h.toFloat(),
++            intArrayOf(Color.TRANSPARENT, 0x44FFFFFF, Color.TRANSPARENT),
++            floatArrayOf(0f, 0.50f, 1f), Shader.TileMode.CLAMP,
++        )
++    }
++
++    private fun bloom(radius: Float, color: Int) = RadialGradient(
++        0f, 0f, radius,
++        intArrayOf(color, Color.argb(Color.alpha(color) / 3, Color.red(color), Color.green(color), Color.blue(color)), Color.TRANSPARENT),
++        floatArrayOf(0f, 0.53f, 1f), Shader.TileMode.CLAMP,
++    )
++
++    override fun onDraw(canvas: Canvas) {
++        super.onDraw(canvas)
++        if (blooms.isEmpty()) return
++        val elapsed = SystemClock.uptimeMillis() - startedAt
++        val phase = elapsed * (Math.PI * 2.0 / 8000.0)
++        cardGradient?.let { gradient ->
++            shaderMatrix.setTranslate(width * 0.43f * sin(phase).toFloat(), height * 0.18f * sin(phase + 1.5).toFloat())
++            gradient.setLocalMatrix(shaderMatrix)
++            paint.shader = gradient
++            canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
++        }
++        drawBloom(canvas, 0, width * (0.05f + 0.28f * sin(phase).toFloat()), height * (0.20f + 0.25f * sin(phase * 0.8).toFloat()))
++        drawBloom(canvas, 1, width * (0.85f + 0.23f * sin(phase * 0.9 + 1.7).toFloat()), height * (0.72f + 0.20f * sin(phase + 2.2).toFloat()))
++        drawBloom(canvas, 2, width * (0.50f + 0.25f * sin(phase * 0.7 + 3.0).toFloat()), height * (0.17f + 0.23f * sin(phase + 3.8).toFloat()))
++        lightSweep?.let { sweep ->
++            val travel = (elapsed % 6500L) / 6500f
++            shaderMatrix.setTranslate(width * (-0.75f + travel * 2.5f), 0f)
++            sweep.setLocalMatrix(shaderMatrix)
++            paint.shader = sweep
++            canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
++        }
++        paint.shader = null
++    }
++
++    private fun drawBloom(canvas: Canvas, index: Int, x: Float, y: Float) {
++        shaderMatrix.setTranslate(x, y)
++        blooms[index].setLocalMatrix(shaderMatrix)
++        paint.shader = blooms[index]
++        canvas.drawCircle(x, y, radii[index], paint)
++    }
++
++    override fun onAttachedToWindow() {
++        super.onAttachedToWindow()
++        scheduleFrame()
++    }
++
++    override fun onVisibilityChanged(changedView: View, visibility: Int) {
++        super.onVisibilityChanged(changedView, visibility)
++        if (visibility == VISIBLE) { invalidate(); scheduleFrame() } else stopFrames()
++    }
++
++    override fun onWindowVisibilityChanged(visibility: Int) {
++        super.onWindowVisibilityChanged(visibility)
++        if (visibility == VISIBLE) { invalidate(); scheduleFrame() } else stopFrames()
++    }
++
++    override fun onDetachedFromWindow() {
++        stopFrames()
++        super.onDetachedFromWindow()
++    }
++
++    private fun stopFrames() {
++        removeCallbacks(nextFrame)
++        frameQueued = false
++    }
++
++    private fun scheduleFrame() {
++        if (inViewport && hasWindowFocus() && android.animation.ValueAnimator.areAnimatorsEnabled()
++            && !frameQueued && isAttachedToWindow && isShown && windowVisibility == VISIBLE) {
++            frameQueued = true
++            postOnAnimationDelayed(nextFrame, 32L)
++        }
++    }
++}
+diff --git a/app-android/app/src/full/kotlin/com/fahadali/oneos/ui/OneiosMenuDots.kt b/app-android/app/src/full/kotlin/com/fahadali/oneos/ui/OneiosMenuDots.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..3f22c2d46faa86aa596c093d7134ca63b8f00796
+--- /dev/null
++++ b/app-android/app/src/full/kotlin/com/fahadali/oneos/ui/OneiosMenuDots.kt
+@@ -0,0 +1,30 @@
++package com.fahadali.oneos.ui
++
++import android.content.Context
++import android.graphics.Canvas
++import android.graphics.Paint
++import android.util.AttributeSet
++import android.view.View
++import com.fahadali.oneos.R
++
++/** Draw the menu dots around the view's true center, independent of font baselines. */
++class OneiosMenuDots @JvmOverloads constructor(
++    context: Context,
++    attrs: AttributeSet? = null,
++) : View(context, attrs) {
++    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
++        color = context.getColor(R.color.s25_ink)
++    }
++
++    override fun onDraw(canvas: Canvas) {
++        super.onDraw(canvas)
++        val density = resources.displayMetrics.density
++        val cx = width / 2f
++        val cy = height / 2f
++        val spacing = 6f * density
++        val radius = 1.8f * density
++        canvas.drawCircle(cx - spacing, cy, radius, paint)
++        canvas.drawCircle(cx, cy, radius, paint)
++        canvas.drawCircle(cx + spacing, cy, radius, paint)
++    }
++}
+diff --git a/app-android/app/src/full/kotlin/com/fahadali/oneos/ui/OneiosPerformanceActivity.kt b/app-android/app/src/full/kotlin/com/fahadali/oneos/ui/OneiosPerformanceActivity.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..16d75f324a204815abed6a4c800f35b9ebda96f3
+--- /dev/null
++++ b/app-android/app/src/full/kotlin/com/fahadali/oneos/ui/OneiosPerformanceActivity.kt
+@@ -0,0 +1,149 @@
++package com.fahadali.oneos.ui
++
++import android.content.Context
++import android.content.Intent
++import android.graphics.Canvas
++import android.graphics.Paint
++import android.graphics.Path
++import android.os.Bundle
++import android.view.View
++import android.widget.LinearLayout
++import com.fahadali.oneos.R
++import com.fahadali.oneos.core.model.OneiosLogs
++import com.fahadali.oneos.core.model.OneiosPerformance
++import com.fahadali.oneos.session.OneiosLogsJob
++import java.util.Locale
++
++/** Local, read-only view of bounded measurements in the latest session log. */
++class OneiosPerformanceActivity : EdgeToEdgeActivity() {
++    private var unsubscribe: (() -> Unit)? = null
++    private var shownLines = -1
++    private var parseGeneration = 0
++
++    override fun onCreate(savedInstanceState: Bundle?) {
++        super.onCreate(savedInstanceState)
++        setContentView(R.layout.activity_oneios_performance)
++        s25Insets()
++        findViewById<View>(R.id.s25_back).setOnClickListener { onBackPressedDispatcher.onBackPressed() }
++    }
++
++    override fun onStart() {
++        super.onStart()
++        OneiosLogsJob.open(this, OneiosLogs.SESSION)
++        unsubscribe = OneiosLogsJob.observe { render() }
++        render()
++    }
++
++    override fun onStop() {
++        unsubscribe?.invoke()
++        unsubscribe = null
++        OneiosLogsJob.close(OneiosLogs.SESSION)
++        shownLines = -1
++        parseGeneration++
++        super.onStop()
++    }
++
++    private fun render() {
++        val open = OneiosLogsJob.state.open?.takeIf { it.id == OneiosLogs.SESSION }
++        if (open?.loading == true && open.lines.isNotEmpty()) return
++        if (open != null && !open.loading && open.lines.size == shownLines) return
++        shownLines = if (open?.loading == true) -1 else open?.lines?.size ?: -1
++        val list = findViewById<LinearLayout>(R.id.oneios_performance_list)
++        list.removeAllViews()
++        if (open == null || open.loading) {
++            PrebootCards.row(PrebootCards.section(list), getString(R.string.oneios_performance_reading))
++            return
++        }
++        if (open.lines.isEmpty()) {
++            PrebootCards.row(PrebootCards.section(list), getString(R.string.oneios_performance_no_data), open.problem)
++            return
++        }
++        PrebootCards.row(PrebootCards.section(list), getString(R.string.oneios_performance_analyzing))
++        val generation = ++parseGeneration
++        Thread({
++            val report = OneiosPerformance.fromLines(open.lines)
++            runOnUiThread {
++                if (generation == parseGeneration && !isDestroyed && OneiosLogsJob.state.open?.id == OneiosLogs.SESSION) {
++                    showReport(open, report)
++                }
++            }
++        }, "oneios-performance-parse").start()
++    }
++
++    private fun showReport(open: OneiosLogsJob.Open, report: OneiosPerformance.Report) {
++        val list = findViewById<LinearLayout>(R.id.oneios_performance_list)
++        list.removeAllViews()
++        if (!report.hasReadings) {
++            PrebootCards.row(PrebootCards.section(list), getString(R.string.oneios_performance_no_data), getString(R.string.oneios_performance_no_samples))
++        } else {
++            val display = PrebootCards.section(list, getString(R.string.oneios_performance_display))
++            PrebootCards.row(display, getString(R.string.oneios_performance_average), report.displayAverage?.let { format(it, "/s") } ?: "—")
++            PrebootCards.row(display, getString(R.string.oneios_performance_samples), report.display.size.toString())
++            report.skipped?.let { PrebootCards.row(display, getString(R.string.s25_panel_drops), it.toString()) }
++            report.conversionPeak?.let { PrebootCards.row(display, getString(R.string.s25_convert), format(it, "ms")) }
++            if (report.display.isNotEmpty()) display.addView(Trend(this, report.display, 0xFF007AFF.toInt()), LinearLayout.LayoutParams(-1, dp(135)))
++            PrebootCards.row(display, getString(R.string.oneios_performance_display_note))
++
++            val thermal = PrebootCards.section(list, getString(R.string.oneios_performance_thermal))
++            fun sensor(title: String, samples: List<OneiosPerformance.Sample>, color: Int) {
++                if (samples.isEmpty()) return
++                PrebootCards.row(thermal, title, getString(R.string.oneios_performance_peak, format(samples.maxOf { it.value }, "°C")))
++                thermal.addView(Trend(this, samples, color), LinearLayout.LayoutParams(-1, dp(100)))
++            }
++            sensor(getString(R.string.oneios_performance_case), report.case, 0xFFFF9500.toInt())
++            sensor(getString(R.string.oneios_performance_battery), report.battery, 0xFF34C759.toInt())
++            sensor(getString(R.string.oneios_performance_soc), report.soc, 0xFFFF3B30.toInt())
++        }
++        if (open.start > 0) PrebootCards.row(PrebootCards.section(list), getString(R.string.oneios_performance_recent_only))
++        open.problem?.let { PrebootCards.row(PrebootCards.section(list), getString(R.string.oneios_checks_problem), it) }
++        PrebootCards.row(PrebootCards.section(list), getString(R.string.oneios_logs), getString(R.string.oneios_performance_logs), chevron = true) {
++            startActivity(OneiosLogsActivity.intent(this))
++        }
++    }
++
++    private fun format(value: Double, unit: String) = String.format(Locale.getDefault(), "%.1f %s", value, unit)
++    private fun dp(value: Int) = (value * resources.displayMetrics.density + 0.5f).toInt()
++
++    private class Trend(ctx: Context, samples: List<OneiosPerformance.Sample>, color: Int) : View(ctx) {
++        private val points = samples.filter { it.second.isFinite() && it.value.isFinite() }.let { valid ->
++            if (valid.size <= 120) valid else (0 until 120).map { valid[it * (valid.size - 1) / 119] }
++        }
++        private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
++            this.color = color
++            style = Paint.Style.STROKE
++            strokeWidth = resources.displayMetrics.density * 2.5f
++            strokeJoin = Paint.Join.ROUND
++        }
++        private val grid = Paint(Paint.ANTI_ALIAS_FLAG).apply {
++            this.color = 0x44888888
++            strokeWidth = resources.displayMetrics.density
++        }
++
++        override fun onDraw(canvas: Canvas) {
++            super.onDraw(canvas)
++            if (points.isEmpty()) return
++            val pad = resources.displayMetrics.density * 16f
++            val left = pad
++            val right = width - pad
++            val top = pad
++            val bottom = height - pad
++            canvas.drawLine(left, bottom, right, bottom, grid)
++            val start = points.first().second
++            val span = (points.last().second - start).coerceAtLeast(1.0)
++            val min = points.minOf { it.value }
++            val range = (points.maxOf { it.value } - min).coerceAtLeast(1.0)
++            val path = Path()
++            points.forEachIndexed { index, point ->
++                val x = left + ((point.second - start) / span * (right - left)).toFloat()
++                val y = bottom - ((point.value - min) / range * (bottom - top)).toFloat()
++                if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
++            }
++            if (points.size == 1) canvas.drawCircle(left, bottom - (bottom - top) / 2f, stroke.strokeWidth * 1.5f, stroke)
++            else canvas.drawPath(path, stroke)
++        }
++    }
++
++    companion object {
++        fun intent(ctx: Context) = Intent(ctx, OneiosPerformanceActivity::class.java)
++    }
++}
+diff --git a/app-android/app/src/full/kotlin/com/fahadali/oneos/ui/PrebootCards.kt b/app-android/app/src/full/kotlin/com/fahadali/oneos/ui/PrebootCards.kt
+index 319e8c7fe6b8850651996a0070e0a20bb97550a0..d262d36da0a025ca7317b78489ad8bbb268f07d6 100644
+--- a/app-android/app/src/full/kotlin/com/fahadali/oneos/ui/PrebootCards.kt
++++ b/app-android/app/src/full/kotlin/com/fahadali/oneos/ui/PrebootCards.kt
+@@ -12,24 +12,19 @@ internal object PrebootCards {
+     @android.annotation.SuppressLint("RestrictedApi")
+     fun section(parent: LinearLayout, title: String? = null, gap: Boolean = parent.childCount > 0): LinearLayout {
+         val ctx = parent.context
+-        // New look (wr3cckl3ss): a bold small header like the setup screen's "Steps" instead of the SESL category.
+-        if (title != null && com.fahadali.oneos.session.SessionPrefs.newLook(ctx)) SystemPage.header(parent, title)
+-        else if (title != null) {
+-            // Bind the actual SESL9 PreferenceCategory through its native adapter,
+-            // exactly as Settings does, including theme, padding and accessibility.
+-            val theme = android.util.TypedValue()
+-            ctx.theme.resolveAttribute(androidx.preference.R.attr.preferenceTheme, theme, true)
+-            val themed = androidx.appcompat.view.ContextThemeWrapper(ctx,
+-                theme.resourceId.takeIf { it != 0 } ?: androidx.preference.R.style.PreferenceThemeOverlay)
+-            val screen = androidx.preference.PreferenceManager(themed).createPreferenceScreen(themed)
+-            screen.addPreference(androidx.preference.PreferenceCategory(themed).apply { this.title = title })
+-            val adapter = androidx.preference.PreferenceGroupAdapter(screen)
+-            val holder = adapter.onCreateViewHolder(parent, adapter.getItemViewType(0))
+-            adapter.onBindViewHolder(holder, 0)
+-            parent.addView(holder.itemView, LinearLayout.LayoutParams(-1, -2))
++        if (title != null) {
++            parent.addView(android.widget.TextView(ctx).apply {
++                text = title.uppercase(java.util.Locale.getDefault())
++                setTextColor(ctx.getColor(R.color.preboot_secondary))
++                textSize = 13f
++                letterSpacing = .035f
++                setPadding(dp(this, 16), dp(this, 23), dp(this, 16), dp(this, 8))
++                androidx.core.view.ViewCompat.setAccessibilityHeading(this, true)
++            })
+         }
+         return Cards.section(parent, null, rows = true, gapAbove = false).apply {
+-            setBackgroundColor(ctx.getColor(R.color.preboot_card))
++            setBackgroundResource(R.drawable.s25_surface)
++            clipToOutline = true
+             if (title == null && gap) (layoutParams as ViewGroup.MarginLayoutParams).topMargin = dp(this, 20)
+         }
+     }
+@@ -40,8 +35,8 @@ internal object PrebootCards {
+             val item = view as CardItemView
+             // New look (wr3cckl3ss): the row's icon in a round tinted badge (0, the default, shows none as before).
+             if (icon != 0) item.icon = SystemPage.badge(view.context, icon, iconColor ?: view.context.getColor(R.color.oneos_primary_text))
+-            item.minimumHeight = dp(view, if (summary.isNullOrBlank()) 52 else 73)
+-            item.getTitleView().textSize = 18f
++            item.minimumHeight = dp(view, if (summary.isNullOrBlank()) 50 else 68)
++            item.getTitleView().textSize = 17f
+             item.getSummaryView().apply { textSize = 14f; setTextColor(context.getColor(R.color.preboot_secondary)) }
+             view.isEnabled = enabled
+             if (chevron) Cards.setRowEnd(view, dev.oneuiproject.oneui.R.drawable.ic_oui_keyboard_arrow_right)
+diff --git a/app-android/app/src/full/res/drawable/s25_action.xml b/app-android/app/src/full/res/drawable/s25_action.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..297955e3a8e488cf5ef785ff9b21d5d114a8fdd6
+--- /dev/null
++++ b/app-android/app/src/full/res/drawable/s25_action.xml
+@@ -0,0 +1,5 @@
++<shape xmlns:android="http://schemas.android.com/apk/res/android">
++    <gradient android:angle="270" android:startColor="#2189FF" android:centerColor="#0076F4" android:endColor="#0068E6" />
++    <corners android:radius="45dp" />
++    <stroke android:width="1dp" android:color="#55FFFFFF" />
++</shape>
+diff --git a/app-android/app/src/full/res/drawable/s25_chevron.xml b/app-android/app/src/full/res/drawable/s25_chevron.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..fd20b6aaab4f7909a2609628db3ea476eba9a8da
+--- /dev/null
++++ b/app-android/app/src/full/res/drawable/s25_chevron.xml
+@@ -0,0 +1,3 @@
++<vector xmlns:android="http://schemas.android.com/apk/res/android" android:autoMirrored="true" android:width="18dp" android:height="18dp" android:viewportWidth="36" android:viewportHeight="36">
++    <path android:strokeColor="@color/preboot_secondary" android:strokeWidth="4" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M12,6L24,18L12,30" />
++</vector>
+diff --git a/app-android/app/src/full/res/drawable/s25_hero.xml b/app-android/app/src/full/res/drawable/s25_hero.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..e34a7e896c144a680cd17b4c073963a246871a81
+--- /dev/null
++++ b/app-android/app/src/full/res/drawable/s25_hero.xml
+@@ -0,0 +1,4 @@
++<shape xmlns:android="http://schemas.android.com/apk/res/android">
++    <solid android:color="#273375" />
++    <corners android:radius="30dp" />
++</shape>
+diff --git a/app-android/app/src/full/res/drawable/s25_menu.xml b/app-android/app/src/full/res/drawable/s25_menu.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..a9059c013b3085862665d63b8ee6bd3e13cb6f39
+--- /dev/null
++++ b/app-android/app/src/full/res/drawable/s25_menu.xml
+@@ -0,0 +1,5 @@
++<shape xmlns:android="http://schemas.android.com/apk/res/android">
++    <solid android:color="@color/preboot_card" />
++    <corners android:radius="28dp" />
++    <stroke android:width="1dp" android:color="@color/s25_edge" />
++</shape>
+diff --git a/app-android/app/src/full/res/drawable/s25_shade.xml b/app-android/app/src/full/res/drawable/s25_shade.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..b818138132f4a41262e972a329bd73265bd7f76a
+--- /dev/null
++++ b/app-android/app/src/full/res/drawable/s25_shade.xml
+@@ -0,0 +1,4 @@
++<shape xmlns:android="http://schemas.android.com/apk/res/android">
++    <gradient android:angle="0" android:startColor="#550B1237" android:endColor="#000B1237" />
++    <corners android:radius="30dp" />
++</shape>
+diff --git a/app-android/app/src/full/res/drawable/s25_surface.xml b/app-android/app/src/full/res/drawable/s25_surface.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..cb4fef5b62dc4b271e6fc317a01b9adf6df390b8
+--- /dev/null
++++ b/app-android/app/src/full/res/drawable/s25_surface.xml
+@@ -0,0 +1,4 @@
++<shape xmlns:android="http://schemas.android.com/apk/res/android">
++    <solid android:color="@color/preboot_card" />
++    <corners android:radius="22dp" />
++</shape>
+diff --git a/app-android/app/src/full/res/drawable/s25_wave.xml b/app-android/app/src/full/res/drawable/s25_wave.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..e79cb702deee684a347d2b349f2363c53dae656d
+--- /dev/null
++++ b/app-android/app/src/full/res/drawable/s25_wave.xml
+@@ -0,0 +1,3 @@
++<vector xmlns:android="http://schemas.android.com/apk/res/android" android:autoMirrored="true" android:width="36dp" android:height="36dp" android:viewportWidth="36" android:viewportHeight="36">
++    <path android:fillColor="#5856D6" android:pathData="M10,0H26Q36,0 36,10V26Q36,36 26,36H10Q0,36 0,26V10Q0,0 10,0Z" /><path android:strokeColor="#FFFFFF" android:strokeWidth="2.2" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M5,19H10L14,9L19,27L23,14L26,19H31" />
++</vector>
+diff --git a/app-android/app/src/full/res/layout/activity_oneios_performance.xml b/app-android/app/src/full/res/layout/activity_oneios_performance.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..314ebc86b7e8336a4d01650d7dd08dd6ee606a27
+--- /dev/null
++++ b/app-android/app/src/full/res/layout/activity_oneios_performance.xml
+@@ -0,0 +1,19 @@
++<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    android:id="@+id/s25_root" android:layout_width="match_parent" android:layout_height="match_parent"
++    android:background="@color/preboot_page" android:orientation="vertical">
++    <FrameLayout android:layout_width="match_parent" android:layout_height="wrap_content"
++        android:paddingHorizontal="16dp" android:paddingVertical="5dp">
++        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
++            android:layout_gravity="center" android:layout_marginHorizontal="48dp" android:gravity="center"
++            android:fontFamily="sans-serif-medium" android:textSize="18sp" android:textColor="@color/s25_ink"
++            android:text="@string/oneios_performance_title" />
++        <ImageButton android:id="@+id/s25_back" android:layout_width="48dp" android:layout_height="48dp"
++            android:background="@drawable/s25_menu" android:rotation="180" android:src="@drawable/s25_chevron"
++            android:layout_gravity="start|center_vertical" android:contentDescription="@string/s25_back" />
++    </FrameLayout>
++    <androidx.core.widget.NestedScrollView android:layout_width="match_parent" android:layout_height="match_parent">
++        <LinearLayout android:id="@+id/oneios_performance_list" android:layout_width="match_parent"
++            android:layout_height="wrap_content" android:paddingHorizontal="16dp" android:paddingBottom="24dp"
++            android:orientation="vertical" />
++    </androidx.core.widget.NestedScrollView>
++</LinearLayout>
+diff --git a/app-android/app/src/full/res/layout/s25_home.xml b/app-android/app/src/full/res/layout/s25_home.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..163097d7141c71cfa2002565570e1dfdafcbe5c8
+--- /dev/null
++++ b/app-android/app/src/full/res/layout/s25_home.xml
+@@ -0,0 +1,63 @@
++<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    android:id="@+id/s25_root" android:layout_width="match_parent" android:layout_height="match_parent"
++    android:background="@color/preboot_page" android:orientation="vertical">
++    <FrameLayout android:layout_width="match_parent" android:layout_height="wrap_content"
++        android:paddingHorizontal="16dp" android:paddingVertical="5dp">
++        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
++            android:layout_gravity="center" android:layout_marginHorizontal="48dp" android:gravity="center"
++            android:fontFamily="sans-serif-medium" android:textSize="18sp" android:textColor="@color/s25_ink"
++            android:text="@string/s25_home" />
++        <com.fahadali.oneos.ui.OneiosMenuDots android:id="@+id/s25_more" android:layout_gravity="end|center_vertical"
++            android:layout_width="48dp" android:layout_height="48dp" android:background="@drawable/s25_menu"
++            android:foreground="?android:attr/selectableItemBackgroundBorderless"
++            android:focusable="true" android:contentDescription="@string/s25_more" />
++    </FrameLayout>
++    <androidx.core.widget.NestedScrollView android:id="@+id/oneios_scroll"
++        android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
++        <LinearLayout android:orientation="vertical" android:layout_width="match_parent"
++            android:layout_height="wrap_content" android:paddingHorizontal="16dp" android:paddingVertical="10dp">
++            <FrameLayout android:id="@+id/s25_hero" android:layout_width="match_parent"
++                android:layout_height="wrap_content" android:background="@drawable/s25_hero">
++                <com.fahadali.oneos.ui.OneiosHeroBackdrop android:id="@+id/s25_light"
++                    android:layout_width="match_parent" android:layout_height="match_parent" />
++                <LinearLayout android:orientation="vertical" android:layout_width="match_parent"
++                    android:layout_height="wrap_content" android:minHeight="182dp" android:gravity="center_vertical"
++                    android:padding="24dp" android:background="@drawable/s25_shade">
++                    <TextView android:id="@+id/s25_version" android:layout_width="match_parent"
++                        android:layout_height="wrap_content" android:fontFamily="sans-serif" android:textStyle="bold"
++                        android:letterSpacing="-0.045" android:textSize="48sp" android:textColor="#FFFFFF" />
++                    <TextView android:id="@+id/s25_status" android:layout_width="match_parent"
++                        android:layout_height="wrap_content" android:textSize="16sp" android:textColor="#F4F7FF" />
++                </LinearLayout>
++            </FrameLayout>
++            <LinearLayout android:id="@+id/s25_performance" android:layout_width="match_parent"
++                android:layout_height="wrap_content" android:layout_marginTop="16dp" android:padding="16dp"
++                android:background="@drawable/s25_surface" android:foreground="?android:attr/selectableItemBackground"
++                android:gravity="center_vertical" android:focusable="true" android:orientation="horizontal">
++                <ImageView android:layout_width="36dp" android:layout_height="36dp" android:src="@drawable/s25_wave" />
++                <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
++                    android:layout_marginHorizontal="12dp" android:orientation="vertical">
++                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
++                        android:text="@string/s25_profile" android:textColor="@color/s25_ink"
++                        android:textSize="17sp" android:fontFamily="sans-serif-medium" />
++                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
++                        android:text="@string/s25_profile_note" android:textColor="@color/preboot_secondary" android:textSize="14sp" />
++                </LinearLayout>
++                <ImageView android:layout_width="18dp" android:layout_height="18dp" android:src="@drawable/s25_chevron" />
++            </LinearLayout>
++            <LinearLayout android:id="@+id/oneios_column" android:orientation="vertical"
++                android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingBottom="16dp" />
++        </LinearLayout>
++    </androidx.core.widget.NestedScrollView>
++    <FrameLayout android:id="@+id/oneios_footer" android:layout_width="match_parent"
++        android:layout_height="wrap_content" android:paddingHorizontal="16dp" android:paddingVertical="10dp">
++        <android.widget.Button android:id="@+id/oneios_primary" android:layout_width="match_parent"
++            android:layout_height="wrap_content" android:minHeight="54dp" android:textAllCaps="false"
++            android:textSize="17sp" android:textStyle="bold" android:textColor="#FFFFFF"
++            android:paddingHorizontal="16dp" android:paddingVertical="12dp" android:stateListAnimator="@null"
++            android:backgroundTint="@null" android:background="@drawable/s25_action" />
++        <ProgressBar android:id="@+id/oneios_primary_spinner" android:layout_width="26dp"
++            android:layout_height="26dp" android:layout_gravity="center" android:indeterminateTint="#FFFFFF"
++            android:visibility="gone" />
++    </FrameLayout>
++</LinearLayout>
+diff --git a/app-android/app/src/full/res/values-night/colors_preboot.xml b/app-android/app/src/full/res/values-night/colors_preboot.xml
+index 3056ba700fd665ef6fe4c0c3c844f5e93646ff10..d12430e156e893e6959a2670985be3ea3b7bf38d 100644
+--- a/app-android/app/src/full/res/values-night/colors_preboot.xml
++++ b/app-android/app/src/full/res/values-night/colors_preboot.xml
+@@ -1,6 +1,8 @@
+ <resources>
+-    <color name="preboot_page">#010102</color>
+-    <color name="preboot_card">#17171A</color>
+-    <color name="preboot_secondary">#848487</color>
++    <color name="preboot_page">#000000</color>
++    <color name="preboot_card">#1C1C1E</color>
++    <color name="preboot_secondary">#ACACB5</color>
+     <color name="preboot_primary">#387AFF</color>
++    <color name="s25_ink">#F7F7FA</color>
++    <color name="s25_edge">#39393E</color>
+ </resources>
+diff --git a/app-android/app/src/full/res/values/colors_preboot.xml b/app-android/app/src/full/res/values/colors_preboot.xml
+index e04a4bf8c4ff0f5f1b3f10352657219371a09c1b..62ccc14aafb9010d18301794fe1e1f95a87413ae 100644
+--- a/app-android/app/src/full/res/values/colors_preboot.xml
++++ b/app-android/app/src/full/res/values/colors_preboot.xml
+@@ -1,6 +1,8 @@
+ <resources>
+-    <color name="preboot_page">#F6F6F6</color>
++    <color name="preboot_page">#F2F2F7</color>
+     <color name="preboot_card">#FFFFFF</color>
+-    <color name="preboot_secondary">#707073</color>
++    <color name="preboot_secondary">#60606B</color>
+     <color name="preboot_primary">#387AFF</color>
++    <color name="s25_ink">#16161C</color>
++    <color name="s25_edge">#D9D9E1</color>
+ </resources>
+diff --git a/app-android/app/src/full/res/values/s25.xml b/app-android/app/src/full/res/values/s25.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..15c9c251e002471e47edf0822b6cb80562268a48
+--- /dev/null
++++ b/app-android/app/src/full/res/values/s25.xml
+@@ -0,0 +1,27 @@
++<resources>
++    <string name="s25_more">More options</string>
++    <string name="s25_appearance">Appearance</string>
++    <string-array name="s25_modes"><item>Light</item><item>Dark</item><item>Automatic</item></string-array>
++    <string name="s25_profile_note">Frame rate and temperature history</string>
++    <string name="s25_panel_drops">Panel frames skipped</string>
++    <string name="s25_convert">Panel conversion time · peak</string>
++    <string name="s25_profile">Performance</string>
++    <string name="s25_home">OneiOS</string>
++    <string name="oneios_performance_title">Performance &amp; thermals</string>
++    <string name="oneios_performance_reading">Reading the latest session…</string>
++    <string name="oneios_performance_analyzing">Analyzing the latest session…</string>
++    <string name="oneios_performance_no_data">No session measurements yet</string>
++    <string name="oneios_performance_no_samples">Boot iOS, return to One UI, then open this screen. This runtime may not record display or thermal samples.</string>
++    <string name="oneios_performance_display">Display</string>
++    <string name="oneios_performance_average">Average screen updates</string>
++    <string name="oneios_performance_samples">Recorded intervals</string>
++    <string name="oneios_performance_display_note">Rates describe the whole iOS screen. Individual apps may run at different frame rates.</string>
++    <string name="oneios_performance_thermal">Temperature</string>
++    <string name="oneios_performance_peak">Peak %1$s</string>
++    <string name="oneios_performance_soc">SoC sensor</string>
++    <string name="oneios_performance_case">Case sensor</string>
++    <string name="oneios_performance_battery">Battery sensor</string>
++    <string name="oneios_performance_recent_only">Showing the most recent part of this log.</string>
++    <string name="oneios_performance_logs">Open and share session logs yourself. This screen does not upload data.</string>
++    <string name="s25_back">Back</string>
++</resources>
+diff --git a/app-android/app/src/full/res/values/strings.xml b/app-android/app/src/full/res/values/strings.xml
+index f2ef5075d46ad1a19341b15715d62c841299e913..029ca1696cbe5239d2e5ccfb9c6d6f7071ed37e1 100644
+--- a/app-android/app/src/full/res/values/strings.xml
++++ b/app-android/app/src/full/res/values/strings.xml
+@@ -1,7 +1,7 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <!-- The full edition (OneOS): its own texts and the switching screens. -->
+ <resources>
+-    <string name="app_name">OneOS</string>
++    <string name="app_name">OneiOS</string>
+ 
+     <!-- Before you start (first launch until acknowledged; again from Home and About) -->
+     <string name="before_link_summary">What can break, backups and the screen lock</string>
+diff --git a/app-android/app/src/main/AndroidManifest.xml b/app-android/app/src/main/AndroidManifest.xml
+index f4c9e453c2aa2d93237e5b586710f64b2abc1857..c9ed5d53800c74e912aa1743bbf466bcf43630c7 100644
+--- a/app-android/app/src/main/AndroidManifest.xml
++++ b/app-android/app/src/main/AndroidManifest.xml
+@@ -21,12 +21,7 @@
+ 
+         <activity
+             android:name=".ui.MainActivity"
+-            android:exported="true">
+-            <intent-filter>
+-                <action android:name="android.intent.action.MAIN" />
+-                <category android:name="android.intent.category.LAUNCHER" />
+-            </intent-filter>
+-        </activity>
++            android:exported="false" />
+ 
+         <!-- Shown at launch until acknowledged; MainActivity redirects here. -->
+         <activity
+diff --git a/app-android/core/model/src/main/kotlin/com/fahadali/oneos/core/model/OneiosPerformance.kt b/app-android/core/model/src/main/kotlin/com/fahadali/oneos/core/model/OneiosPerformance.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..5fc1396b1f865b837636bc308b0179a302ce90ed
+--- /dev/null
++++ b/app-android/core/model/src/main/kotlin/com/fahadali/oneos/core/model/OneiosPerformance.kt
+@@ -0,0 +1,87 @@
++package com.fahadali.oneos.core.model
++
++/** Bounded, local-only performance readings from the most recent xnuhost log. */
++object OneiosPerformance {
++    data class Sample(val second: Double, val value: Double)
++    data class Report(
++        val display: List<Sample>,
++        val soc: List<Sample>,
++        val case: List<Sample>,
++        val battery: List<Sample>,
++        val displayAverage: Double?,
++        val skipped: Long?,
++        val conversionPeak: Double?,
++    ) {
++        val hasReadings: Boolean get() = display.isNotEmpty() || soc.isNotEmpty() || case.isNotEmpty() || battery.isNotEmpty()
++    }
++
++    private val hostLine = Regex("""^\[\s*([0-9]+(?:\.[0-9]+)?)\]\s+xnuhost [A-Z] (.*)$""")
++    private val displayLine = Regex("""^display: ([0-9]+(?:\.[0-9]+)?) s: flushes ([0-9]+)\b""")
++    private val frameLine = Regex("""^frame: ([0-9]+(?:\.[0-9]+)?) s: ([0-9]+) guest frames\b""")
++    private val panelLine = Regex("""^ikernel: panel frames (\d+) in ([0-9.]+) s\b""")
++    private val skippedCount = Regex("""\b(\d+) not shown\)""")
++    private val convertMax = Regex("""convert avg/max [0-9.]+/([0-9.]+) ms""")
++    private val socValue = Regex("""\bSoC ([0-9]+(?:\.[0-9]+)?) C\b""")
++    private val caseValue = Regex("""\bcase ([0-9]+(?:\.[0-9]+)?) C\b""")
++    private val batteryValue = Regex("""\bbattery ([0-9]+(?:\.[0-9]+)?) C\b""")
++
++    fun fromLines(lines: Iterable<String>): Report {
++        val display = ArrayList<Sample>()
++        val soc = ArrayList<Sample>()
++        val case = ArrayList<Sample>()
++        val battery = ArrayList<Sample>()
++        var source = 0
++        var skipped: Long? = null
++        var peak: Double? = null
++        var first: Double? = null
++        var totalFlushes = 0.0
++        var totalSeconds = 0.0
++        for (line in lines) {
++            val host = hostLine.matchEntire(line) ?: continue
++            val time = host.groupValues[1].toDoubleOrNull() ?: continue
++            if (!time.isFinite()) continue
++            val text = host.groupValues[2]
++            val relative = time - (first ?: time.also { first = it })
++            if (relative < 0) continue
++            // Select one counter for the session. A panel sample and a host
++            // flush can describe the same frame interval.
++            val panel = panelLine.find(text)
++            val guest = if (panel == null && source <= 2) frameLine.find(text) else null
++            val rank = if (panel != null) 3 else if (guest != null) 2 else 1
++            if (rank >= source) (panel ?: guest ?: displayLine.find(text))?.let { match ->
++                val seconds = match.groupValues[if (panel == null) 1 else 2].toDoubleOrNull()
++                val frames = match.groupValues[if (panel == null) 2 else 1].toDoubleOrNull()
++                if (seconds != null && frames != null && seconds in 0.01..300.0 && frames in 0.0..300_000.0) {
++                    val rate = frames / seconds
++                    if (rate in 0.0..1000.0) {
++                        if (rank > source) {
++                            display.clear()
++                            totalFlushes = 0.0
++                            totalSeconds = 0.0
++                            source = rank
++                        }
++                        display += Sample(relative, rate)
++                        totalFlushes += frames
++                        totalSeconds += seconds
++                        if (panel != null) {
++                            skippedCount.find(text)?.groupValues?.get(1)?.toIntOrNull()?.let { skipped = (skipped ?: 0L) + it }
++                            convertMax.find(text)?.groupValues?.get(1)?.toDoubleOrNull()?.takeIf { it.isFinite() }?.let {
++                                peak = maxOf(peak ?: 0.0, it)
++                            }
++                        }
++                    }
++                }
++            }
++            if (text.startsWith("thermal: ") || text.startsWith("ikernel: thermal: ")) {
++                fun add(pattern: Regex, out: MutableList<Sample>) {
++                    val value = pattern.find(text)?.groupValues?.get(1)?.toDoubleOrNull()
++                    if (value != null && value in -40.0..180.0) out += Sample(relative, value)
++                }
++                add(socValue, soc)
++                add(caseValue, case)
++                add(batteryValue, battery)
++            }
++        }
++        return Report(display, soc, case, battery, if (totalSeconds > 0) totalFlushes / totalSeconds else null, skipped, peak)
++    }
++}
+diff --git a/app-android/core/model/src/test/kotlin/com/fahadali/oneos/core/model/OneiosPerformanceTest.kt b/app-android/core/model/src/test/kotlin/com/fahadali/oneos/core/model/OneiosPerformanceTest.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..f54931018079eeb97a59e69676df93c46b41e324
+--- /dev/null
++++ b/app-android/core/model/src/test/kotlin/com/fahadali/oneos/core/model/OneiosPerformanceTest.kt
+@@ -0,0 +1,57 @@
++package com.fahadali.oneos.core.model
++
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertTrue
++import org.junit.Test
++
++class OneiosPerformanceTest {
++    @Test fun readsOnlyBoundedHostMeasurements() {
++        val report = OneiosPerformance.fromLines(listOf(
++            "[ 49725.818] xnuhost I display: 10 s: flushes 75, copy mean 1243 us",
++            "[ 49743.664] xnuhost I thermal: 30 s: host CPU 435%; battery 34.4 C, Discharging -3539843 mA; case 34.5 C, SoC 103.0 C",
++            "[ 49745.914] xnuhost I display: 10 s: flushes 44",
++            "[ 49750.000] guest I display: 1 s: flushes 9999",
++            "[ 49755.000] xnuhost I thermal: 30 s: host CPU 1%; battery 999.0 C; case 41.0 C, SoC 90.0 C",
++        ))
++        assertEquals(2, report.display.size)
++        assertEquals(5.95, report.displayAverage!!, 0.001)
++        assertEquals(103.0, report.soc.first().value, 0.001)
++        assertEquals(41.0, report.case.last().value, 0.001)
++        assertEquals(1, report.battery.size)
++    }
++
++    @Test fun emptyOrInvalidLogsDoNotProduceMetrics() {
++        val report = OneiosPerformance.fromLines(listOf(
++            "[ 2.0] xnuhost I display: 0 s: flushes 10",
++            "[ 3.0] xnuhost I thermal: battery -100 C",
++            "random text",
++        ))
++        assertTrue(!report.hasReadings)
++    }
++
++    @Test fun readsNewFrameTelemetryEvenWhenDisplayFlushesAreZero() {
++        val report = OneiosPerformance.fromLines(listOf(
++            "[ 151762.852] xnuhost I display: 10 s: 8 frames copied by the helper, 0 flushes of xnuhost's own copy; 414 answered at the send",
++            "[ 151766.399] xnuhost I frame: 10 s: 334 guest frames (33.1/s), 330 of them under 0.5 s apart",
++            "[ 151776.436] xnuhost I frame: 10 s: 390 guest frames (39.0/s)",
++        ))
++        assertEquals(2, report.display.size)
++        assertEquals(36.2, report.displayAverage!!, 0.001)
++    }
++
++    @Test fun panelFramesTakePriorityAndKeepTimingAndTemperatures() {
++        val report = OneiosPerformance.fromLines(listOf(
++            "[ 1.0] xnuhost I display: 10 s: flushes 0",
++            "[ 2.0] xnuhost I frame: 10 s: 450 guest frames",
++            "[ 3.0] xnuhost I ikernel: panel frames 600 in 10 s (seq 604, 4 not shown), convert avg/max 1.20/4.27 ms on 3 threads",
++            "[ 4.0] xnuhost I ikernel: thermal: heavy (by SoC): case 41.2 C, SoC 96.3 C (cpu-1-2-0), battery 36.5 C",
++            "[ 5.0] xnuhost I display: 10 s: flushes 0",
++            "[ 6.0] xnuhost I ikernel: panel frames 120 in 2.5 s (seq 726, 2 not shown), convert avg/max 0.70/2.01 ms on 3 threads",
++        ))
++        assertEquals(2, report.display.size)
++        assertEquals(57.6, report.displayAverage!!, 0.001)
++        assertEquals(6L, report.skipped!!)
++        assertEquals(4.27, report.conversionPeak!!, 0.001)
++        assertEquals(36.5, report.battery.single().value, 0.001)
++    }
++}
+diff --git a/app-android/core/root/src/main/kotlin/com/fahadali/oneos/core/root/OneiosRoot.kt b/app-android/core/root/src/main/kotlin/com/fahadali/oneos/core/root/OneiosRoot.kt
+index c38db2383241cecdf53d0d29c4d87c24ec607656..27e9927f1d715bd09dcda24ea4117246db25d7db 100644
+--- a/app-android/core/root/src/main/kotlin/com/fahadali/oneos/core/root/OneiosRoot.kt
++++ b/app-android/core/root/src/main/kotlin/com/fahadali/oneos/core/root/OneiosRoot.kt
+@@ -441,6 +441,7 @@ exec @SH@ "$F" "$@"
+  * would start now ([ready]) or the one line why not ([notReady]).
+  */
+ data class OneiosStatus(
++    val requestCode: String? = null,
+     val staged: Boolean = false,
+     val runtime: Runtime? = null,
+     val image: Image? = null,
+@@ -560,6 +561,7 @@ data class OneiosStatus(
+                 val w = line.trim().split(' ')
+                 val rest = { n: Int -> w.drop(n).joinToString(" ").takeIf { it.isNotBlank() } }
+                 when (w.firstOrNull()) {
++                    "request" -> s = s.copy(requestCode = w.getOrNull(1)?.takeIf { it.matches(Regex("[0-9a-f]{64}")) })
+                     "stage" -> s = s.copy(staged = w.getOrNull(1) == "present")
+                     "runtime" -> if (w.size >= 5) s = s.copy(runtime = Runtime(w[1], w[2], w[3], w[4], w.getOrNull(5) == "1"))
+                     "image" -> if (w.size >= 4 && w[1] != "none") s = s.copy(image = Image(w[1], w[2], w[3], w.getOrNull(4)?.toLongOrNull()))

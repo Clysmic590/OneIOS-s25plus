@@ -1,13 +1,13 @@
-name: Build S25 OneiOS 0.1.106 and manager
+name: Build S25 OneiOS 0.1.114 and manager
 on:
   workflow_dispatch:
   push:
     paths:
       - .github/workflows/s25-106.yml
-      - patches/s25-0.1.106.patch
+      - patches/s25-0.1.114.patch
       - patches/ikernel-keybag.patch
       - experimental/guest-passcode/**
-      - patches/manager-106-s25.patch
+      - patches/manager-114-s25.patch
       - diagnostics/s25-106-policy.sh
 
 permissions:
@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
-      VERSION: 0.1.106-s25keybag1
+      VERSION: 0.1.114-s25glass1
       CARGO_INCREMENTAL: '0'
       CARGO_PROFILE_RELEASE_DEBUG: '0'
       SETUP_QEMU: '1'
@@ -29,14 +29,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: akshaynexus/OneiOS
-          ref: df13d51318ceed12747f1ad2dabfe618416dbd14
+          ref: bf90eeae344a3ddde19982e7dadae9d00ec961c8
           path: source
           persist-credentials: false
       - name: Apply S25 changes and check takeover policy
         run: |
           set -euo pipefail
-          git -C source apply --check ../patches/s25-0.1.106.patch
-          git -C source apply ../patches/s25-0.1.106.patch
+          git -C source apply --check ../patches/s25-0.1.114.patch
+          git -C source apply ../patches/s25-0.1.114.patch
           git -C source apply --check ../patches/ikernel-keybag.patch
           git -C source apply ../patches/ikernel-keybag.patch
           for f in Cargo.toml src/lib.rs src/tests.rs; do
@@ -73,21 +73,21 @@ jobs:
         run: |
           set -euo pipefail
           cargo test --locked --manifest-path runtime/Cargo.toml -p onebridges --lib -- hw::test_hw_backend::host_device thermal::tests::rules oled_aod_gating_and_three_state_power_transitions
-          cargo test --locked --manifest-path runtime/Cargo.toml -p xnuhost --lib -- s25_aod_switch_precedence the_catalog thermal_ceiling_uclamp_helpers s25_hot_battery s25_soc_burst s25_retries_only host_pdn_is_exclusive torch_camera_preference ikernel_host::camera_link::tests:: ikernel_host::supervisor::tests::descendants
+          cargo test --locked --manifest-path runtime/Cargo.toml -p xnuhost --lib -- s25_aod_switch_precedence the_catalog thermal_ceiling_uclamp_helpers s25_hot_battery s25_gesture_hold s25_warm_background s25_filters_isolated s25_soc_burst s25_retries_only host_pdn_is_exclusive torch_camera_preference ikernel_host::camera_link::tests:: ikernel_host::supervisor::tests::descendants
           cargo test --locked --manifest-path tools/oneios-tool/Cargo.toml -p oneios-fwprep --lib -- s25_aod_presets s25_lock_migration test_apply_hosted_ios_prefs
           cargo test --locked --manifest-path tools/oneios-tool/Cargo.toml -p oneios-phone --lib -- s25_cached_lock_screen s25_aod_stamp s25_camera_inventory
-      - name: Verify the official 0.1.106 iKernel and GPU stack
+      - name: Verify the official 0.1.114 iKernel and GPU stack
         working-directory: source
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          mkdir -p out/official-106
-          archive=oneios-runtime-0.1.106-arm64.tar.zst
-          gh release download v0.1.106 --repo akshaynexus/OneiOS --pattern "$archive" --dir out
-          echo "b29d4c7f607de7d726db9ddbead744342558f374f0ad8c989619ace445f26945  out/$archive" | sha256sum -c -
-          tar --zstd -xf "out/$archive" -C out/official-106
-          jq -e '.version=="0.1.106" and .git.commit=="df13d51318ceed12747f1ad2dabfe618416dbd14"' out/official-106/runtime.json
+          mkdir -p out/official-114
+          archive=oneios-runtime-0.1.114-arm64.tar.zst
+          gh release download v0.1.114 --repo akshaynexus/OneiOS --pattern "$archive" --dir out
+          echo "d5797992c9aa7a29d539399d9c077cb360b8f2e81b4ff7c1af5313caa30431b6  out/$archive" | sha256sum -c -
+          tar --zstd -xf "out/$archive" -C out/official-114
+          jq -e '.version=="0.1.114" and .git.commit=="bf90eeae344a3ddde19982e7dadae9d00ec961c8"' out/official-114/runtime.json
       - name: Stage upstream kernels and matching guest bundles
         working-directory: source
         env:
@@ -97,7 +97,7 @@ jobs:
         working-directory: source
         run: |
           set -euo pipefail
-          cp -a out/official-106 out/native-s25
+          cp -a out/official-114 out/native-s25
           export IKERNEL_DIR="$PWD/out/native-s25"
           install -m755 out/keybag-build/aarch64-linux-android/release/ikernel "$IKERNEL_DIR/bin/ikernel"
           export GUNYAH_BIN="$IKERNEL_DIR/bin/oneios-gunyah"
@@ -116,11 +116,11 @@ jobs:
           tar --zstd -xf "$pkg" -C "$d"
           while IFS= read -r file; do
             test -f "$d/$file" || { echo "Missing $file"; exit 1; }
-          done < <(cd out/official-106 && find . -type f)
+          done < <(cd out/official-114 && find . -type f)
           cmp "$d/bin/ikernel" out/keybag-build/aarch64-linux-android/release/ikernel
           for f in bin/ikernel-gpuhost bin/libidroid_vulkan.so lib/libreims_vgpu.so lib/libvulkan_freedreno.so lib/guest/reims-graphics.bundle/reims-graphics lib/guest/{,24A446/,24C69/}NativeAdrenoMetal.bundle/NativeAdrenoMetal; do
             test -s "$d/$f"
-            cmp "$d/$f" "out/official-106/$f"
+            cmp "$d/$f" "out/official-114/$f"
           done
           cmp runtime/scripts/oneios_switch.sh "$d/scripts/oneios_switch.sh"
           for b in bin/xnuhost bin/gpuctl; do
@@ -149,7 +149,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: akshaynexus/OneOS
-          ref: e3dd3ee8b9d2babe7d868c806e769898c12c8d35
+          ref: 1fbb07d0dd8259af75e80d5b2b37a0cd7c051ce7
           path: manager
           fetch-depth: 0
           persist-credentials: false
@@ -161,8 +161,8 @@ jobs:
       - name: Apply the side-by-side manager and switch gates
         run: |
           set -euo pipefail
-          git -C manager apply --check ../patches/manager-106-s25.patch
-          git -C manager apply ../patches/manager-106-s25.patch
+          git -C manager apply --check ../patches/manager-114-s25.patch
+          git -C manager apply ../patches/manager-114-s25.patch
           git -C manager diff --check
           for f in app-android/{app/src/full/kotlin/com/fahadali/oneos/session/OneiosApproval,core/model/src/main/kotlin/com/fahadali/oneos/core/model/OneiosApprovalToken,core/model/src/test/kotlin/com/fahadali/oneos/core/model/OneiosApprovalTokenTest}.kt; do
             install -D -m644 "$f" "manager/$f"
@@ -180,7 +180,7 @@ jobs:
           set -euo pipefail
           bash scripts/build-guest-manager.sh --debug
           cd app-android
-          ./gradlew --no-daemon --console=plain --max-workers=3 :core:model:test --tests 'com.fahadali.oneos.core.model.OneiosApprovalTokenTest' :app:assembleFullDebug
+          ./gradlew --no-daemon --console=plain --max-workers=3 :core:model:test --tests 'com.fahadali.oneos.core.model.OneiosApprovalTokenTest' --tests 'com.fahadali.oneos.core.model.OneiosPerformanceTest' :app:assembleFullDebug
       - name: Sign and check the manager APK
         env:
           KEYSTORE_B64: ${{ secrets.ONEIOS_SIGNING_KEYSTORE_B64 }}
@@ -194,18 +194,22 @@ jobs:
           printf '%s' "$KEYSTORE_B64" | base64 -d > "$key"
           unset KEYSTORE_B64
           bt="$ANDROID_HOME/build-tools/37.0.0"
-          apk=OneiOS-S25-106.apk
+          apk=OneiOS-S25-114.apk
           "$bt/apksigner" sign --ks "$key" --ks-key-alias oneios --ks-pass env:SIGN_PASSWORD --key-pass env:SIGN_PASSWORD --out "$apk" manager/app-android/app/build/outputs/apk/full/debug/app-full-debug.apk
           "$bt/apksigner" verify --verbose "$apk"
           "$bt/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging.txt"
           grep -F "package: name='com.fahadali.oneos.oneios'" "$RUNNER_TEMP/badging.txt"
           grep -F "launchable-activity: name='com.fahadali.oneos.ui.OneiosActivity'" "$RUNNER_TEMP/badging.txt"
+          "$bt/aapt" dump xmltree "$apk" AndroidManifest.xml > "$RUNNER_TEMP/manifest.txt"
+          grep -F 'OneiosPerformanceActivity' "$RUNNER_TEMP/manifest.txt"
+          "$bt/aapt" list "$apk" > "$RUNNER_TEMP/files.txt"
+          grep -Fx 'res/layout/s25_home.xml' "$RUNNER_TEMP/files.txt"
           sha256sum "$apk" > "$apk.sha256"
       - uses: actions/upload-artifact@v4
         with:
-          name: OneiOS-S25-manager-106
+          name: OneiOS-S25-manager-114
           path: |
-            OneiOS-S25-106.apk
-            OneiOS-S25-106.apk.sha256
+            OneiOS-S25-114.apk
+            OneiOS-S25-114.apk.sha256
           if-no-files-found: error
           retention-days: 14
